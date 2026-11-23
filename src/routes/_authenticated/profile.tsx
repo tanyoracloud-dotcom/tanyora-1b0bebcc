@@ -3,7 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Share2, Info, Landmark, Wallet } from "lucide-react";
+import { Share2, Info } from "lucide-react";
+import { PayoutMethodIcon } from "@/components/account/PayoutMethodIcon";
 import { useInstalledApp } from "@/lib/app-mode";
 import { Cloud, Users, ShieldCheck, HelpCircle, ChevronRight, LogOut, Trash2, Pencil, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -106,68 +107,68 @@ function Profile() {
     const activeMethod = payoutMethod(payTab);
     return <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Update your account settings here.</p>
+        <h1 className="text-2xl font-extrabold">Settings</h1>
+        <p className="mt-1 text-sm font-medium text-muted-foreground">Update your account settings here.</p>
       </div>
 
       <section className="account-card p-6">
-        <h2 className="text-base font-semibold">Payment Setting</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Saved on this browser to pre-fill your withdrawal requests.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <h2 className="text-lg font-bold">Payment Setting</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Saved on this browser to pre-fill your withdrawal requests.</p>
+        <div className="mt-4 flex flex-wrap gap-2.5">
           {PAYOUT_METHODS.map((m) => (
             <button
               key={m.value}
               type="button"
               onClick={() => setPayTab(m.value)}
-              className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors ${payTab === m.value ? "border-primary/30 bg-accent text-primary font-semibold" : "border-border bg-muted/40 text-foreground hover:bg-muted"}`}
+              className={`inline-flex h-11 items-center gap-2.5 rounded-full border px-4 text-sm transition-all ${payTab === m.value ? "border-primary bg-accent text-primary font-bold shadow-xs" : "border-border bg-card text-foreground font-semibold hover:border-primary/30 hover:bg-muted/60"}`}
             >
-              {m.value === "bank" ? <Landmark className="h-4 w-4" aria-hidden="true" /> : <Wallet className="h-4 w-4" aria-hidden="true" />}
+              <PayoutMethodIcon method={m.value} className="h-5 w-5 shrink-0" />
               {m.label}
             </button>
           ))}
         </div>
         <form onSubmit={savePaymentLocal} className="mt-5 space-y-4">
           <div>
-            <label htmlFor="pay-detail" className="mb-1.5 block text-sm font-medium">{activeMethod?.detailsLabel ?? "Payout details"}</label>
+            <label htmlFor="pay-detail" className="mb-1.5 block text-sm font-semibold">{activeMethod?.detailsLabel ?? "Payout details"}</label>
             <Input
               id="pay-detail"
               value={savedPay[payTab] ?? ""}
               onChange={(e) => setSavedPay((prev) => ({ ...prev, [payTab]: e.target.value }))}
               placeholder={activeMethod?.placeholder}
               maxLength={300}
-              className="h-11 rounded-xl"
+              className="h-11 rounded-xl font-medium"
             />
           </div>
-          <Button type="submit" className="h-10 rounded-xl px-5">Save Payment Setting</Button>
+          <Button type="submit" className="h-10 rounded-full px-6 font-bold">Save Payment Setting</Button>
         </form>
       </section>
 
       <section className="account-card p-6">
-        <h2 className="text-base font-semibold">Profile Details</h2>
+        <h2 className="text-lg font-bold">Profile Details</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium">Display Name</label>
-            <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 rounded-xl" />
+            <label htmlFor="profile-name" className="mb-1.5 block text-sm font-semibold">Display Name</label>
+            <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 rounded-xl font-medium" />
           </div>
           <div>
-            <label htmlFor="profile-email" className="mb-1.5 block text-sm font-medium">Email</label>
-            <Input id="profile-email" value={p?.email ?? ""} disabled className="h-11 rounded-xl opacity-75" />
+            <label htmlFor="profile-email" className="mb-1.5 block text-sm font-semibold">Email</label>
+            <Input id="profile-email" value={p?.email ?? ""} disabled className="h-11 rounded-xl font-medium opacity-75" />
           </div>
         </div>
-        <Button type="button" disabled={busy || !name.trim()} onClick={save} className="mt-4 h-10 rounded-xl px-5">
+        <Button type="button" disabled={busy || !name.trim()} onClick={save} className="mt-4 h-10 rounded-full px-6 font-bold">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}Save Profile
         </Button>
       </section>
 
       <section className="account-card p-6">
-        <h2 className="text-base font-semibold">Account &amp; Policies</h2>
+        <h2 className="text-lg font-bold">Account &amp; Policies</h2>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button variant="outline" asChild className="h-10 rounded-xl bg-card"><Link to="/privacy">Privacy Policy</Link></Button>
-          <Button variant="outline" asChild className="h-10 rounded-xl bg-card"><Link to="/terms">Terms of Service</Link></Button>
-          <Button variant="outline" disabled={busy} className="h-10 gap-2 rounded-xl text-destructive hover:text-destructive" onClick={signOut}>
+          <Button variant="outline" asChild className="h-10 rounded-full bg-card px-5 font-semibold"><Link to="/privacy">Privacy Policy</Link></Button>
+          <Button variant="outline" asChild className="h-10 rounded-full bg-card px-5 font-semibold"><Link to="/terms">Terms of Service</Link></Button>
+          <Button variant="outline" disabled={busy} className="h-10 gap-2 rounded-full px-5 font-semibold text-destructive hover:text-destructive" onClick={signOut}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}Log out
           </Button>
-          <Button variant="outline" disabled={busy} className="h-10 gap-2 rounded-xl text-destructive hover:text-destructive" onClick={removeAccount}>
+          <Button variant="outline" disabled={busy} className="h-10 gap-2 rounded-full px-5 font-semibold text-destructive hover:text-destructive" onClick={removeAccount}>
             <Trash2 className="h-4 w-4" />Delete Account
           </Button>
         </div>

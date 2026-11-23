@@ -2,7 +2,7 @@ import { pageHead } from "@/lib/site";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Wallet, Clock, Check, Loader2 } from "lucide-react";
+import { Wallet, Clock, Check, Loader2, Info } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useProfile } from "./route";
 import { EarningShareNotice } from "@/components/EarningPercent";
 import { money } from "@/lib/format";
-import { PAYOUT_METHODS, payoutMethod, type PayoutValue } from "@/lib/payouts";
+import { PAYOUT_METHODS, PAYOUT_METHODS_SENTENCE, payoutMethod, type PayoutValue } from "@/lib/payouts";
+import { PayoutMethodIcon } from "@/components/account/PayoutMethodIcon";
 
 export const Route = createFileRoute("/_authenticated/earnings")({
   head: () => pageHead("Withdraw", "Manage your withdrawal requests and payout history.", undefined, true),
@@ -74,10 +75,10 @@ function Earnings() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">Withdraw</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage your withdrawal requests here.</p>
+          <h1 className="text-2xl font-extrabold">Withdraw</h1>
+          <p className="mt-1 text-sm font-medium text-muted-foreground">Manage your withdrawal requests here.</p>
         </div>
-        <Link to="/website-financial-policy" className="text-xs font-medium text-primary hover:underline">Creator &amp; financial policy</Link>
+        <Link to="/website-financial-policy" className="text-xs font-semibold text-primary hover:underline">Creator &amp; financial policy</Link>
       </div>
 
       <EarningShareNotice />
@@ -85,58 +86,66 @@ function Earnings() {
       <div className="grid gap-4 sm:grid-cols-3">
         <article className="account-metric p-5">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-muted-foreground">Available</span>
+            <span className="text-sm font-semibold text-muted-foreground">Available</span>
             <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-primary"><Wallet className="h-4 w-4" aria-hidden="true" /></span>
           </div>
-          <p className="mt-3 text-2xl font-bold tabular-nums">
+          <p className="mt-3 text-3xl font-extrabold tracking-tight tabular-nums">
             {money(bal)}
-            {refEarn > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">incl. {money(refEarn)} ref</span>}
+            {refEarn > 0 && <span className="ml-2 text-xs font-semibold text-muted-foreground">+ {money(refEarn)}</span>}
           </p>
         </article>
         <article className="account-metric p-5">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-muted-foreground">Processing</span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground" title="Withdrawal requests currently being reviewed or processed">
+              Processing
+              <Info className="h-3.5 w-3.5 text-muted-foreground/80" aria-hidden="true" />
+            </span>
             <span className="grid h-9 w-9 place-items-center rounded-full bg-amber-500/12 text-amber-600 dark:text-amber-400"><Clock className="h-4 w-4" aria-hidden="true" /></span>
           </div>
-          <p className="mt-3 text-2xl font-bold tabular-nums">{money(pendingAmt)}</p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight tabular-nums">{money(pendingAmt)}</p>
         </article>
         <article className="account-metric p-5">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-muted-foreground">Total Paid</span>
+            <span className="text-sm font-semibold text-muted-foreground">Total Paid</span>
             <span className="grid h-9 w-9 place-items-center rounded-full bg-success/12 text-success"><Check className="h-4 w-4" aria-hidden="true" /></span>
           </div>
-          <p className="mt-3 text-2xl font-bold tabular-nums">{money(paidTotal)}</p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight tabular-nums">{money(paidTotal)}</p>
         </article>
       </div>
 
-      <div className="account-note px-4 py-3 text-sm font-medium">
-        Note: Minimum withdrawal is $5.00. Requests are reviewed and paid by the admin team.
+      <div className="account-note px-4 py-3 text-sm font-semibold">
+        <span className="font-bold">Note:</span> Minimum withdrawal is $5.00. Requests are reviewed and paid by the admin team.
       </div>
 
       <section className="account-card p-6">
-        <h2 className="text-base font-semibold">Request Withdrawal</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Minimum $5.00 · Available balance: {money(bal)}</p>
+        <h2 className="text-lg font-bold">Request Withdrawal</h2>
+        <p className="mt-1 text-sm font-medium text-muted-foreground">Minimum $5.00 · Available balance: <span className="font-bold text-foreground">{money(bal)}</span></p>
 
         <form onSubmit={withdraw} className="mt-5 space-y-4">
           <div>
-            <label htmlFor="wd-method" className="mb-1.5 block text-sm font-medium">Payment Method</label>
-            <select
-              id="wd-method"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as PayoutValue)}
-              className="h-11 w-full rounded-xl border bg-card px-3.5 text-sm font-medium outline-none focus:ring-2 focus:ring-ring"
-            >
+            <span className="mb-2 block text-sm font-semibold">Payment Method</span>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="radiogroup" aria-label="Payment Method">
               {PAYOUT_METHODS.map((m) => (
-                <option key={m.value} value={m.value}>{m.label} - Minimum $5.00</option>
+                <button
+                  key={m.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m.value}
+                  onClick={() => setMethod(m.value)}
+                  className={`flex h-12 items-center gap-2.5 rounded-xl border px-3.5 text-left text-sm transition-all ${method === m.value ? "border-primary bg-accent text-primary font-bold shadow-xs" : "border-border bg-card text-foreground font-semibold hover:border-primary/30 hover:bg-muted/60"}`}
+                >
+                  <PayoutMethodIcon method={m.value} className="h-6 w-6 shrink-0" />
+                  <span className="truncate">{m.label}</span>
+                </button>
               ))}
-            </select>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="wd-amount" className="mb-1.5 block text-sm font-medium">Amount (USD)</label>
+              <label htmlFor="wd-amount" className="mb-1.5 block text-sm font-semibold">Amount (USD)</label>
               <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">$</span>
                 <Input
                   id="wd-amount"
                   inputMode="decimal"
@@ -148,12 +157,12 @@ function Earnings() {
                   placeholder="5.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="h-11 rounded-xl pl-8"
+                  className="h-11 rounded-xl pl-8 font-semibold"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="wd-details" className="mb-1.5 block text-sm font-medium">{currentMethod?.detailsLabel ?? "Payout details"}</label>
+              <label htmlFor="wd-details" className="mb-1.5 block text-sm font-semibold">{currentMethod?.detailsLabel ?? "Payout details"}</label>
               <Input
                 id="wd-details"
                 required
@@ -161,25 +170,25 @@ function Earnings() {
                 placeholder={currentMethod?.placeholder}
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                className="h-11 rounded-xl"
+                className="h-11 rounded-xl font-medium"
               />
             </div>
           </div>
 
-          <p className="text-sm text-muted-foreground">
+          <p className={`text-sm font-semibold ${bal >= 5 ? "text-foreground" : "text-muted-foreground"}`}>
             {bal < 5 ? "You need at least $5.00 available to submit a withdrawal request." : "You are ready to withdraw."}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button type="submit" disabled={busy || bal < 5} className="h-10 rounded-xl px-5">
+            <Button type="submit" disabled={busy || bal < 5} className="h-10 rounded-full px-6 font-bold">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" />Submitting...</> : "Request Withdrawal"}
             </Button>
             {bal >= 5 && (
-              <Button type="button" variant="outline" onClick={() => setAmount(bal.toFixed(2))} className="h-10 rounded-xl bg-card px-4">
-                Use Full Balance ({money(bal)})
+              <Button type="button" variant="outline" onClick={() => setAmount(bal.toFixed(2))} className="h-10 rounded-full bg-card px-5 font-semibold">
+                Withdraw All ({money(bal)})
               </Button>
             )}
-            <Button type="button" variant="outline" asChild className="h-10 rounded-xl bg-card px-4">
+            <Button type="button" variant="outline" asChild className="h-10 rounded-full bg-card px-5 font-semibold">
               <Link to="/profile">Payment Settings</Link>
             </Button>
           </div>
@@ -187,36 +196,47 @@ function Earnings() {
       </section>
 
       <section className="account-card p-6">
-        <h2 className="text-base font-semibold">Transaction History</h2>
+        <h2 className="text-lg font-bold">Transaction History</h2>
         <div className="mt-4 overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[540px] text-left text-sm">
-            <thead className="border-b bg-muted/50 text-xs font-semibold text-muted-foreground">
+          <table className="w-full min-w-[600px] text-left text-sm">
+            <thead className="border-b bg-muted/50 text-xs font-bold text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Method</th>
                 <th className="px-4 py-3">Details</th>
-                <th className="px-4 py-3 text-right">Status</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Remark</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {wd.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">No withdrawal history available.</td>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm font-medium text-muted-foreground">No withdrawal history available.</td>
                 </tr>
               ) : wd.map((w) => (
                 <tr key={w.id}>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(w.created_at).toLocaleDateString()}</td>
-                  <td className="px-4 py-3 font-semibold tabular-nums">{money(Number(w.amount))}</td>
-                  <td className="px-4 py-3">{payoutMethod(w.method)?.label ?? w.method.toUpperCase()}</td>
-                  <td className="max-w-[220px] truncate px-4 py-3 text-muted-foreground">{w.admin_note ?? w.account_details ?? "—"}</td>
-                  <td className="px-4 py-3 text-right"><StatusBadge status={w.status} /></td>
+                  <td className="px-4 py-3 font-medium text-muted-foreground">{new Date(w.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 font-bold tabular-nums">{money(Number(w.amount))}</td>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex items-center gap-2 font-semibold">
+                      <PayoutMethodIcon method={w.method} className="h-5 w-5 shrink-0" />
+                      {payoutMethod(w.method)?.label ?? w.method.toUpperCase()}
+                    </span>
+                  </td>
+                  <td className="max-w-[200px] truncate px-4 py-3 font-medium text-muted-foreground">{w.account_details ?? "—"}</td>
+                  <td className="px-4 py-3"><StatusBadge status={w.status} /></td>
+                  <td className="max-w-[180px] truncate px-4 py-3 text-muted-foreground">{w.admin_note ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </section>
+
+      <div className="rounded-xl border bg-card px-4 py-3.5 text-sm font-medium text-muted-foreground">
+        Minimum withdrawal is $5.00 via {PAYOUT_METHODS_SENTENCE}. Payout requests are reviewed and processed by the Tanyora team.
+      </div>
     </div>
   );
 }

@@ -563,8 +563,10 @@ html.in-app, html.in-app body { overscroll-behavior-y: none; }
   --success: oklch(0.76 0.13 160);
 }
 .account-web .app-main { max-width: 1280px; padding: 28px 28px 56px; }
-.account-web h1 { font-size: 24px; line-height: 1.3; letter-spacing: 0; }
-.account-web h2 { letter-spacing: 0; }
+.account-web h1 { font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.015em; }
+.account-web h2 { font-weight: 700; letter-spacing: -0.01em; }
+.account-web label { font-weight: 600; }
+.account-web button { font-weight: 600; }
 .account-web .account-card, .account-web .account-metric { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--account-shadow); }
 .account-web .account-note { background: color-mix(in oklab, var(--primary) 6%, var(--card)); border: 1px solid color-mix(in oklab, var(--primary) 16%, transparent); color: var(--primary); border-radius: 12px; }
 .account-web [class*="shadow-sm"] { box-shadow: var(--account-shadow); }
@@ -574,9 +576,9 @@ html.in-app, html.in-app body { overscroll-behavior-y: none; }
 .account-web .app-hero-card { color: var(--foreground); background: transparent; box-shadow: none; border-bottom: 1px solid var(--border); border-radius: 0; }
 .account-web .app-hero-card > svg { color: var(--primary); }
 .account-web .account-sidebar { width: 240px; border-right: 1px solid var(--border); }
-.account-web .account-nav-row { height: 42px; font-size: 14px; border-radius: 12px; font-weight: 500; }
+.account-web .account-nav-row { height: 42px; font-size: 14px; border-radius: 12px; font-weight: 600; }
 .account-web .account-nav-row svg { width: 18px; height: 18px; }
-.account-web .account-nav-row[data-status="active"] { background: var(--accent); color: var(--primary); font-weight: 600; }
+.account-web .account-nav-row[data-status="active"] { background: var(--accent); color: var(--primary); font-weight: 700; }
 .account-web .account-follow-card { background: color-mix(in oklab, var(--primary) 6%, var(--card)); border: 1px solid color-mix(in oklab, var(--primary) 12%, transparent); border-radius: 16px; }
 .account-web .account-header { display: flex; align-items: center; height: 64px; gap: 12px; padding-inline: 16px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
 .account-header-brand { min-width: 0; }
