@@ -2,7 +2,7 @@ import { pageHead } from "@/lib/site";
 import { referralLink } from "@/lib/referrals";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Wallet, Users, Check, Coins } from "lucide-react";
+import { Copy, Users, Coins } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "./route";
@@ -32,14 +32,10 @@ function Referrals() {
   const code = p?.referral_random_code ?? p?.referral_letter_code ?? p?.referral_short_code ?? p?.referral_code ?? "";
   const link = referralLink(code);
   const refTotal = Number(p?.referral_earnings ?? 0);
-  const avail = Number(p?.balance ?? 0);
-  const paid = Number(p?.paid_total ?? 0);
 
   const stats = [
     { icon: Users, label: "Referred Users", value: String(invitedCount), tone: "bg-accent text-primary" },
-    { icon: Coins, label: "Total Earning", value: money(refTotal), tone: "bg-blue-500/12 text-blue-600 dark:text-blue-400" },
-    { icon: Wallet, label: "Available Balance", value: money(avail), tone: "bg-success/12 text-success" },
-    { icon: Check, label: "Paid Earnings", value: money(paid), tone: "bg-blue-500/12 text-blue-600 dark:text-blue-400" },
+    { icon: Coins, label: "Referral Earnings", value: money(refTotal), tone: "bg-blue-500/12 text-blue-600 dark:text-blue-400" },
   ];
 
   return (
@@ -52,7 +48,7 @@ function Referrals() {
         <p className="mt-1 text-sm text-muted-foreground">Invite friends and earn 10% commission on their eligible view earnings.</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         {stats.map((s) => (
           <article key={s.label} className="account-metric p-5">
             <div className="flex items-center justify-between gap-3">
