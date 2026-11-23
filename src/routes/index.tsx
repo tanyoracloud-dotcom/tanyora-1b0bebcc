@@ -24,7 +24,7 @@ const navigation = [{label:'Features',id:'features'}, {label:'How It Works',id:'
 const steps = [
   { icon: Upload, title: 'Upload Your Files', text: 'Upload videos, images, audio and documents from your dashboard. Keep your files together, up to 1 TB each.' },
   { icon: Share2, title: 'Share Your Links', text: 'Choose how long your link stays available. Share it in chats, groups, channels or directly with friends.' },
-  { icon: TrendingUp, title: 'Monetize Your Views', text: 'Earn $4.00 for every 1,000 eligible views, tracked on the website. Request a payout when your balance reaches $5.' },
+  { icon: TrendingUp, title: 'Monetize Your Views', text: 'Earn $4.00 for every 1,000 eligible views, tracked on the website. Request a payout when your balance reaches $10.' },
 ];
 const faqs = [
   ['What is Tanyora and how does it work?', 'Tanyora brings your files into one library. Upload from your account, create a share link and choose when it expires. Your creator earnings and views are available on the website.'],
@@ -32,7 +32,7 @@ const faqs = [
   ['How do people open my shared files?', 'Share links open in the Tanyora Android app. People opening a link in a browser are offered the Android app installation page.'],
   ['Can I set a time limit on a link?', 'Yes. Choose 1 hour, 24 hours, 7 days, 30 days or Never expires when sharing. You can also remove a share or delete the file.'],
   ['How does the Creator Program work?', 'On the website you earn $4.00 per 1,000 eligible views and a 10% commission on the eligible view earnings of your referrals. There is no signup bonus. Earnings are subject to eligible activity, anti-fraud checks and our Terms of Service. The Android app focuses on file storage and sharing.'],
-  ['How do I request a payout?', `Request a withdrawal from the website when your balance reaches $5. Available methods are ${PAYOUT_METHODS_SENTENCE}. Requests are reviewed before payment.`],
+  ['How do I request a payout?', `Request a withdrawal from the website when your balance reaches $10. Available methods are ${PAYOUT_METHODS_SENTENCE}. Requests are reviewed and processed weekly.`],
   ['Can I invite other creators?', 'Yes. Your website account includes a referral link and referral tracking. Your referral rewards depend on the current program rules in your account.'],
   ['How do I report a file or get help?', 'Visit Report content for a content concern, or Contact support for account and product questions. Copyright requests can be submitted through the Copyright & DMCA page.'],
 ];

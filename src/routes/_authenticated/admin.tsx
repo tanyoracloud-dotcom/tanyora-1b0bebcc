@@ -518,6 +518,7 @@ function UsersTab() {
     toast.success(msg);
     qc.invalidateQueries({ queryKey: ["admin-users"] });
     qc.invalidateQueries({ queryKey: ["admin-stats"] });
+    qc.invalidateQueries({ queryKey: ["profile"] });
   }
   async function toggleBlock(id: string, blocked: boolean, reason: string) {
     const trimmed = reason.trim();
