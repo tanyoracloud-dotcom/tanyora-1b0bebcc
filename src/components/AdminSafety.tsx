@@ -45,7 +45,7 @@ export function AdminSafety({ onInspectFile }: { onInspectFile?: (slug: string) 
     <div className="divide-y border-y">{files.map(file => <div key={file.id} className="flex items-center gap-3 py-4">
       <div className="min-w-0 flex-1"><p className="truncate font-medium">{file.name}</p><p className="text-xs text-muted-foreground">{safetyLabel(file)} · Antivirus: {file.scan_status}</p><p className="text-xs text-muted-foreground">{file.moderation_note}</p></div>
       <div className="flex shrink-0 gap-2">
-        {onInspectFile && file.slug && <Button variant="outline" onClick={() => onInspectFile(file.slug)}>View in Content</Button>}
+        {onInspectFile && file.slug && <Button variant="outline" onClick={() => onInspectFile(file.slug!)}>View in Content</Button>}
         <Button variant="outline" onClick={() => review(file)}>Review</Button>
       </div>
     </div>)}</div>
