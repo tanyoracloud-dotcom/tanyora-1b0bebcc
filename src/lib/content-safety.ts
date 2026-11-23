@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
 export type SafetyFile = {
-  id: string; name: string; storage_path: string | null; file_type: string;
+  id: string; name: string; slug?: string; storage_path: string | null; file_type: string;
   source: string; moderation_status: string; scan_status: string;
   moderation_note: string | null; created_at: string;
 };
