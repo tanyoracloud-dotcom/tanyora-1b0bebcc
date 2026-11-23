@@ -547,6 +547,7 @@ export type Database = {
           admin_note: string | null
           amount: number
           created_at: string
+          hold_until: string | null
           id: string
           method: string
           processed_at: string | null
@@ -558,6 +559,7 @@ export type Database = {
           admin_note?: string | null
           amount: number
           created_at?: string
+          hold_until?: string | null
           id?: string
           method: string
           processed_at?: string | null
@@ -569,6 +571,7 @@ export type Database = {
           admin_note?: string | null
           amount?: number
           created_at?: string
+          hold_until?: string | null
           id?: string
           method?: string
           processed_at?: string | null
@@ -667,7 +670,12 @@ export type Database = {
         Returns: undefined
       }
       admin_set_withdrawal: {
-        Args: { _id: string; _note: string; _status: string }
+        Args: {
+          _hold_until?: string
+          _id: string
+          _note: string
+          _status: string
+        }
         Returns: undefined
       }
       admin_stats: { Args: never; Returns: Json }

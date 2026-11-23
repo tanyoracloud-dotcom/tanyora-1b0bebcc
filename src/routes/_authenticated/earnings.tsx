@@ -51,7 +51,7 @@ function Earnings() {
   const bal = Number(p?.balance ?? 0);
   const refEarn = Number(p?.referral_earnings ?? 0);
   const paidTotal = Number(p?.paid_total ?? 0);
-  const pendingAmt = wd.filter((w) => w.status === "pending" || w.status === "approved").reduce((s, w) => s + Number(w.amount), 0);
+  const pendingAmt = wd.filter((w) => w.status === "pending" || w.status === "approved" || w.status === "held").reduce((s, w) => s + Number(w.amount), 0);
 
   async function withdraw(e: React.FormEvent) {
     e.preventDefault();
@@ -225,7 +225,16 @@ function Earnings() {
                     </span>
                   </td>
                   <td className="max-w-[200px] truncate px-4 py-3 font-medium text-muted-foreground">{w.account_details ?? "—"}</td>
-                  <td className="px-4 py-3"><StatusBadge status={w.status} /></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col items-start gap-1">
+                      <StatusBadge status={w.status} />
+                      {w.status === "held" && w.hold_until && (
+                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                          Until {new Date(w.hold_until).toLocaleDateString()}
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="max-w-[180px] truncate px-4 py-3 text-muted-foreground">{w.admin_note ?? "—"}</td>
                 </tr>
               ))}

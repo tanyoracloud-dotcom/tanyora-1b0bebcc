@@ -244,13 +244,20 @@ function ListSkeleton() {
   return <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}</div>;
 }
 
-type WStatus = "pending" | "approved" | "paid" | "rejected" | "all";
+type WStatus = "pending" | "held" | "approved" | "paid" | "rejected" | "all";
+
+const daysFromToday = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
 
 function Withdrawals() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<WStatus>("pending");
   const [page, setPage] = useState(0);
   const [reject, setReject] = useState<{ id: string; note: string } | null>(null);
+  const [hold, setHold] = useState<{ id: string; until: string; note: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ["admin-withdrawals", status, page],
@@ -264,24 +271,33 @@ function Withdrawals() {
   const rows = data ?? [];
   const { data: who } = useProfilesMap([...new Set(rows.map((w) => w.user_id))]);
 
-  async function act(id: string, s: "approved" | "paid" | "rejected", note = "") {
+  async function act(id: string, s: "approved" | "paid" | "rejected" | "held", note = "", holdUntil?: string) {
     setBusy(id);
-    const { error } = await supabase.rpc("admin_set_withdrawal", { _id: id, _status: s, _note: note });
+    const args = holdUntil
+      ? { _id: id, _status: s, _note: note, _hold_until: `${holdUntil}T23:59:59Z` }
+      : { _id: id, _status: s, _note: note };
+    const { error } = await supabase.rpc("admin_set_withdrawal", args);
     setBusy(null);
     if (error) { toast.error(error.message); return; }
-    toast.success(s === "paid" ? "Marked as paid" : s === "approved" ? "Request approved" : "Request rejected and refunded");
+    toast.success(
+      s === "paid" ? "Marked as paid"
+      : s === "approved" ? "Request approved"
+      : s === "held" ? "Payout placed on hold"
+      : "Request rejected and refunded",
+    );
     qc.invalidateQueries({ queryKey: ["admin-withdrawals"] });
     qc.invalidateQueries({ queryKey: ["admin-stats"] });
   }
 
   return (
     <div className="space-y-4">
-      <Chips value={status} options={["pending", "approved", "paid", "rejected", "all"] as WStatus[]} onChange={(v) => { setStatus(v); setPage(0); }} />
+      <Chips value={status} options={["pending", "held", "approved", "paid", "rejected", "all"] as WStatus[]} onChange={(v) => { setStatus(v); setPage(0); }} />
       <div className="overflow-hidden rounded-2xl border bg-card">
         {isLoading ? <ListSkeleton /> : rows.length === 0 ? <Empty text="No payout requests in this category." /> : (
           <ul className="divide-y">
             {rows.map((w) => {
               const p = who?.[w.user_id];
+              const isOpen = w.status === "pending" || w.status === "approved" || w.status === "held";
               return (
                 <li key={w.id} className="p-4">
                   <div className="flex items-start justify-between gap-3">
@@ -290,6 +306,11 @@ function Withdrawals() {
                         <span className="text-lg font-bold">{money(Number(w.amount))}</span>
                         <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold uppercase">{w.method}</span>
                         <StatusBadge status={w.status} />
+                        {w.status === "held" && w.hold_until && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                            <Clock className="h-3 w-3" /> Until {fmtDate(w.hold_until)}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 truncate text-sm font-medium">{p?.display_name || p?.email || w.user_id}</p>
                       <p className="truncate text-xs text-muted-foreground">{p?.email} · {fmtDateTime(w.created_at)}</p>
@@ -301,9 +322,15 @@ function Withdrawals() {
                       onClick={() => { navigator.clipboard.writeText(w.account_details); toast.success("Copied"); }}><Copy className="h-3.5 w-3.5" /></Button>
                   </div>
                   {w.admin_note && <p className="mt-2 text-xs text-muted-foreground">Note: {w.admin_note}</p>}
-                  {(w.status === "pending" || w.status === "approved") && (
-                    <div className="mt-3 grid grid-cols-3 gap-2 sm:flex sm:justify-end">
-                      {w.status === "pending" ? <Button size="sm" variant="outline" className="rounded-lg" disabled={busy === w.id} onClick={() => act(w.id, "approved")}>Approve</Button> : <span />}
+                  {isOpen && (
+                    <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
+                      {(w.status === "pending" || w.status === "held") && (
+                        <Button size="sm" variant="outline" className="rounded-lg" disabled={busy === w.id} onClick={() => act(w.id, "approved")}>Approve</Button>
+                      )}
+                      <Button size="sm" variant="outline" className="rounded-lg" disabled={busy === w.id}
+                        onClick={() => setHold({ id: w.id, until: w.hold_until ? w.hold_until.slice(0, 10) : daysFromToday(7), note: w.admin_note ?? "" })}>
+                        <Clock className="h-3.5 w-3.5" /> {w.status === "held" ? "Change hold" : "Hold"}
+                      </Button>
                       <Button size="sm" className="rounded-lg" disabled={busy === w.id} onClick={() => act(w.id, "paid")}>Mark paid</Button>
                       <Button size="sm" variant="destructive" className="rounded-lg" disabled={busy === w.id} onClick={() => setReject({ id: w.id, note: "" })}>Reject</Button>
                     </div>
@@ -315,7 +342,48 @@ function Withdrawals() {
         )}
       </div>
       <Pager page={page} setPage={setPage} more={rows.length === PAGE} />
-      <p className="text-xs text-muted-foreground">Send the payment using the method shown on the request first, then select "Mark paid". Rejected requests are refunded to the user's balance.</p>
+      <p className="text-xs text-muted-foreground">Send the payment using the method shown on the request first, then select "Mark paid". Held requests stay paused until the selected date or until you approve, pay, or reject them. Rejected requests are refunded to the user's balance.</p>
+
+      <Dialog open={!!hold} onOpenChange={(o) => !o && setHold(null)}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Hold payout request</DialogTitle>
+            <DialogDescription>Choose the date until which this payout should stay on hold. The hold date and optional note are shown to the user.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground" htmlFor="hold-until-date">Hold until date</label>
+              <Input
+                id="hold-until-date"
+                type="date"
+                min={daysFromToday(0)}
+                value={hold?.until ?? ""}
+                onChange={(e) => setHold((h) => h && { ...h, until: e.target.value })}
+              />
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {[3, 7, 14, 30].map((d) => (
+                  <Button key={d} type="button" size="sm" variant="outline" className="h-7 rounded-full px-2.5 text-xs"
+                    onClick={() => setHold((h) => h && { ...h, until: daysFromToday(d) })}>+{d} days</Button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground" htmlFor="hold-note">Reason / note (optional)</label>
+              <Textarea
+                id="hold-note"
+                rows={3}
+                placeholder="e.g. Traffic verification in progress"
+                value={hold?.note ?? ""}
+                onChange={(e) => setHold((h) => h && { ...h, note: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setHold(null)}>Cancel</Button>
+            <Button disabled={!hold?.until} onClick={() => { if (hold?.until) { act(hold.id, "held", hold.note.trim(), hold.until); setHold(null); } }}>Place on hold</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!reject} onOpenChange={(o) => !o && setReject(null)}>
         <DialogContent className="rounded-2xl">
