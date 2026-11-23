@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-export type ChartRange = 'week' | '14d' | 'month';
+export type ChartRange = 'day' | 'week' | 'month';
 
 export function ActivityChart({ title, points, range, onRange, money = false }: {
   title: string; points: { label: string; value: number }[]; range: ChartRange; onRange: (r: ChartRange) => void; money?: boolean;
@@ -16,8 +16,8 @@ export function ActivityChart({ title, points, range, onRange, money = false }: 
   const line = coords.map(c => `${c.x},${c.y}`).join(' ');
   const step = Math.max(1, Math.floor(points.length / 5));
   const ranges: { id: ChartRange; label: string }[] = [
+    { id: 'day', label: 'Day' },
     { id: 'week', label: 'Week' },
-    { id: '14d', label: '14 Days' },
     { id: 'month', label: 'Month' },
   ];
   return <section className="account-card min-w-0 p-6">

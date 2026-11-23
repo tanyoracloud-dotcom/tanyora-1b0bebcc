@@ -76,11 +76,15 @@ function Dashboard() {
   const monthEarnings = viewEarnings(monthViews);
   const totalCountedViews = files.reduce((s, f) => s + countedViews(f.views ?? 0, pct), 0);
   const buildPoints = (range: ChartRange) => {
-    const days = range === "week" ? 7 : range === "14d" ? 14 : 30;
+    const days = range === "day" ? 2 : range === "week" ? 7 : 30;
     return Array.from({ length: days }, (_, i) => {
       const date = new Date(Date.now() - (days - 1 - i) * 864e5);
       const key = date.toISOString().slice(0, 10);
-      const label = range === "week" ? date.toLocaleDateString("en", { weekday: "short" }) : date.toLocaleDateString("en", { day: "numeric", month: "short" });
+      const label = range === "day"
+        ? (i === 0 ? "Yesterday" : "Today")
+        : range === "week"
+          ? date.toLocaleDateString("en", { weekday: "short" })
+          : date.toLocaleDateString("en", { day: "numeric", month: "short" });
       return { label, value: trend.filter(r => r.day === key).reduce((sum, r) => sum + countedViews(r.views, pct), 0) };
     });
   };
