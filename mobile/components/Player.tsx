@@ -35,7 +35,14 @@ async function recordPlaybackView(slug: string) {
   if (error) throw error;
 }
 
-const REASONS = ["Copyright infringement", "Sexual or adult content", "Child safety", "Violence or harmful content", "Spam or scam", "Other"];
+const REASONS = [
+  { value: "copyright", label: "Copyright infringement" },
+  { value: "sexual", label: "Sexual or adult content" },
+  { value: "child_safety", label: "Child safety" },
+  { value: "violence", label: "Violence or harmful content" },
+  { value: "spam", label: "Spam or scam" },
+  { value: "other", label: "Other" },
+] as const;
 
 export function PlayerScreen({ slug }: { slug: string }) {
   const session = useSession();
@@ -144,7 +151,7 @@ function Viewer({ file, onShown, onFullscreenChange }: { file: Shared; onShown: 
 }
 
 function ReportSheet({ visible, onClose, onSend }: { visible: boolean; onClose: () => void; onSend: (r: string, d: string) => void }) {
-  const [reason, setReason] = useState(REASONS[0]);
+  const [reason, setReason] = useState<string>(REASONS[0].value);
   const [details, setDetails] = useState("");
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -152,9 +159,9 @@ function ReportSheet({ visible, onClose, onSend }: { visible: boolean; onClose: 
       <View style={{ backgroundColor: theme.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 8 }}>
         <Text style={{ fontSize: 18, fontWeight: "700", color: theme.text }}>Report this file</Text>
         {REASONS.map((r) => (
-          <Pressable key={r} onPress={() => setReason(r)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}>
-            <Ionicons name={reason === r ? "radio-button-on" : "radio-button-off"} size={20} color={theme.primary} />
-            <Text style={{ color: theme.text, fontSize: 15 }}>{r}</Text>
+          <Pressable key={r.value} onPress={() => setReason(r.value)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}>
+            <Ionicons name={reason === r.value ? "radio-button-on" : "radio-button-off"} size={20} color={theme.primary} />
+            <Text style={{ color: theme.text, fontSize: 15 }}>{r.label}</Text>
           </Pressable>
         ))}
         <TextInput value={details} onChangeText={setDetails} placeholder="Details (optional)" placeholderTextColor="#94A3B8" multiline style={{ minHeight: 80, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, color: theme.text, textAlignVertical: "top" }} />
