@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useInstalledApp, WEB_ONLY_PATHS } from "@/lib/app-mode";
 import { currentUserId } from "@/lib/session";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutGrid, Home, FolderOpen, Wallet, Users, User, LogOut, Shield, Loader2, Menu, Plus, UploadCloud, Video, Music, FileText, Image as ImageIcon, Share2, Settings, Bot, Link2, Headphones, Send, ChevronDown } from "lucide-react";
+import { LayoutGrid, Home, FolderOpen, Wallet, Users, User, LogOut, Shield, Loader2, Menu, Plus, UploadCloud, Video, Music, FileText, Image as ImageIcon, Share2, Settings, Bot, Link2, Headphones, Send, ChevronDown, Ban } from "lucide-react";
 import { useIsAdmin } from "./admin";
 import { Brand } from "@/components/Brand";
 import logo from "@/assets/tanyora-logo.jpg";
@@ -47,7 +47,7 @@ export function useProfile() {
   } });
 }
 function Shell() {
-  const { data: p } = useProfile();
+  const { data: p, isLoading: profileLoading } = useProfile();
   const { data: isAdmin } = useIsAdmin();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -66,6 +66,43 @@ function Shell() {
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) { setLeaving(false); return; }
     navigate({ to: "/auth", replace: true });
+  }
+  if (!p && profileLoading) {
+    return (
+      <div className={`app-shell app-bg grid min-h-dvh place-items-center ${app ? "" : "account-web"}`}>
+        <Loader2 className="h-7 w-7 animate-spin text-primary" aria-label="Loading account" />
+      </div>
+    );
+  }
+  if (p?.blocked) {
+    const reason = p.block_reason?.trim() || "Violation of Tanyora Terms of Service.";
+    return (
+      <div className={`app-shell app-bg flex min-h-dvh flex-col items-center justify-center px-4 py-10 ${app ? "" : "account-web"}`}>
+        <div className="w-full max-w-md rounded-2xl border bg-card p-7 text-center shadow-sm">
+          <div className="mb-5 flex justify-center"><Brand /></div>
+          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-destructive/12 text-destructive">
+            <Ban className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Account Blocked</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your account{p.email ? ` (${p.email})` : ""} has been suspended by an administrator and cannot access Tanyora.
+          </p>
+          <div className="mt-5 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-left">
+            <p className="text-xs font-bold uppercase tracking-wider text-destructive">Reason</p>
+            <p className="mt-1.5 whitespace-pre-wrap text-sm font-medium text-foreground">{reason}</p>
+          </div>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <Button type="button" variant="destructive" className="h-11 w-full rounded-full font-bold" onClick={signOut} disabled={leaving}>
+              {leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+              Log out
+            </Button>
+            <Button asChild variant="outline" className="h-10 w-full rounded-full font-semibold">
+              <Link to="/contact">Contact Support</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
   const title = pathname === "/content/convert" ? "Convert Link" : [...nav, ...appNav].find(n => n.to === pathname)?.label ?? "Admin";
   const row = "account-nav-row group relative flex h-12 w-full items-center gap-3 rounded-xl px-2 text-[15px] font-medium text-foreground/85 outline-none transition-colors active:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:hover:bg-accent/50";

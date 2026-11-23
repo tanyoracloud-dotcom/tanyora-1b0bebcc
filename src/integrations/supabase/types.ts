@@ -209,6 +209,7 @@ export type Database = {
       profiles: {
         Row: {
           balance: number
+          block_reason: string | null
           blocked: boolean
           created_at: string
           display_name: string | null
@@ -228,6 +229,7 @@ export type Database = {
         }
         Insert: {
           balance?: number
+          block_reason?: string | null
           blocked?: boolean
           created_at?: string
           display_name?: string | null
@@ -247,6 +249,7 @@ export type Database = {
         }
         Update: {
           balance?: number
+          block_reason?: string | null
           blocked?: boolean
           created_at?: string
           display_name?: string | null
@@ -657,6 +660,10 @@ export type Database = {
       }
       admin_set_earning_percent: {
         Args: { _percent: number }
+        Returns: undefined
+      }
+      admin_set_user_block: {
+        Args: { _blocked: boolean; _id: string; _reason?: string }
         Returns: undefined
       }
       admin_set_withdrawal: {

@@ -342,7 +342,7 @@ function UsersTab() {
   const [filter, setFilter] = useState<UFilter>("all");
   const [page, setPage] = useState(0);
   const [adjust, setAdjust] = useState<{ id: string; name: string; amount: string } | null>(null);
-  const [blockTarget, setBlockTarget] = useState<{ id: string; name: string; blocked: boolean } | null>(null);
+  const [blockTarget, setBlockTarget] = useState<{ id: string; name: string; blocked: boolean; reason: string } | null>(null);
   const [pwTarget, setPwTarget] = useState<{ id: string; name: string; password: string } | null>(null);
   const setPassword = useServerFn(adminSetPassword);
   async function savePassword() {
@@ -354,7 +354,7 @@ function UsersTab() {
     queryKey: ["admin-users", dq, filter, page],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      let r = supabase.from("profiles").select("id, display_name, email, referral_code, plan, balance, paid_total, blocked, created_at")
+      let r = supabase.from("profiles").select("id, display_name, email, referral_code, plan, balance, paid_total, blocked, block_reason, created_at")
         .order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
       const t = dq.trim().replace(/[%,()]/g, "");
       if (t) r = r.or(`email.ilike.%${t}%,display_name.ilike.%${t}%,referral_code.eq.${t}`);
@@ -368,6 +368,15 @@ function UsersTab() {
     const { error } = await supabase.rpc("admin_update_user", { _id: id, _blocked: blocked as boolean, _balance_delta: delta as number });
     if (error) { toast.error(error.message); return; }
     toast.success(msg);
+    qc.invalidateQueries({ queryKey: ["admin-users"] });
+    qc.invalidateQueries({ queryKey: ["admin-stats"] });
+  }
+  async function toggleBlock(id: string, blocked: boolean, reason: string) {
+    const trimmed = reason.trim();
+    const args = blocked && trimmed ? { _id: id, _blocked: blocked, _reason: trimmed } : { _id: id, _blocked: blocked };
+    const { error } = await supabase.rpc("admin_set_user_block", args);
+    if (error) { toast.error(error.message); return; }
+    toast.success(blocked ? "User blocked" : "User unblocked");
     qc.invalidateQueries({ queryKey: ["admin-users"] });
     qc.invalidateQueries({ queryKey: ["admin-stats"] });
   }
@@ -394,6 +403,9 @@ function UsersTab() {
                         {u.blocked && <span className="shrink-0 rounded-md bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive">Blocked</span>}
                       </div>
                       <p className="truncate text-xs text-muted-foreground">{u.email} · Joined {fmtDate(u.created_at)}</p>
+                      {u.blocked && u.block_reason && (
+                        <p className="mt-0.5 truncate text-xs font-medium text-destructive">Reason: {u.block_reason}</p>
+                      )}
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center md:w-80">
@@ -404,7 +416,7 @@ function UsersTab() {
                   <div className="grid grid-cols-3 gap-2 md:w-72">
                     <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setAdjust({ id: u.id, name, amount: "" })}>Adjust</Button>
                     <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setPwTarget({ id: u.id, name, password: "" })}>Password</Button>
-                    <Button size="sm" variant={u.blocked ? "outline" : "destructive"} className="rounded-lg" onClick={() => setBlockTarget({ id: u.id, name, blocked: u.blocked })}>
+                    <Button size="sm" variant={u.blocked ? "outline" : "destructive"} className="rounded-lg" onClick={() => setBlockTarget({ id: u.id, name, blocked: u.blocked, reason: u.block_reason ?? "" })}>
                       {!u.blocked && <Ban className="h-3.5 w-3.5" />}{u.blocked ? "Unblock" : "Block"}
                     </Button>
                   </div>
@@ -455,13 +467,32 @@ function UsersTab() {
           <DialogHeader>
             <DialogTitle>{blockTarget?.blocked ? "Unblock user" : "Block user"}</DialogTitle>
             <DialogDescription>
-              {blockTarget?.blocked ? `${blockTarget?.name} will be able to upload content again.` : `${blockTarget?.name} will no longer be able to upload new content.`}
+              {blockTarget?.blocked
+                ? `${blockTarget?.name} will regain access to their account and the block reason will be cleared.`
+                : `${blockTarget?.name} will be locked out of their account and will only see the reason below when they sign in.`}
             </DialogDescription>
           </DialogHeader>
+          {!blockTarget?.blocked ? (
+            <div className="space-y-1.5">
+              <label htmlFor="block-reason" className="text-sm font-semibold">Reason for blocking</label>
+              <Textarea
+                id="block-reason"
+                rows={3}
+                placeholder="e.g. Fake views, spam links, or policy violation"
+                value={blockTarget?.reason ?? ""}
+                onChange={(e) => setBlockTarget((t) => (t ? { ...t, reason: e.target.value } : t))}
+              />
+            </div>
+          ) : blockTarget.reason ? (
+            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-destructive">Current block reason</p>
+              <p className="mt-1 text-foreground">{blockTarget.reason}</p>
+            </div>
+          ) : null}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setBlockTarget(null)}>Cancel</Button>
             <Button variant={blockTarget?.blocked ? "default" : "destructive"}
-              onClick={() => { if (blockTarget) { update(blockTarget.id, !blockTarget.blocked, null, blockTarget.blocked ? "User unblocked" : "User blocked"); setBlockTarget(null); } }}>
+              onClick={() => { if (blockTarget) { toggleBlock(blockTarget.id, !blockTarget.blocked, blockTarget.reason); setBlockTarget(null); } }}>
               {blockTarget?.blocked ? "Unblock" : "Block user"}
             </Button>
           </DialogFooter>
