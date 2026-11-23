@@ -127,7 +127,7 @@ function Admin() {
         {tab === "withdrawals" && <Withdrawals />}
         {tab === "users" && <UsersTab />}
         {tab === "files" && <FilesTab q={fileSearch} setQ={setFileSearch} />}
-        {tab === "safety" && <AdminSafety />}
+        {tab === "safety" && <AdminSafety onInspectFile={(slug) => { setFileSearch(slug); setTab("files"); }} />}
         {tab === "reports" && <ReportsTab onInspectFile={(slug) => { setFileSearch(slug); setTab("files"); }} />}
         {tab === "messages" && <MessagesTab />}
         {tab === "channels" && <ChannelsTab />}

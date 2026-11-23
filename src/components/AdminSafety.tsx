@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { safetyClient, safetyLabel, type SafetyFile } from '@/lib/content-safety';
 import { supabase } from '@/integrations/supabase/client';
 
-export function AdminSafety() {
+export function AdminSafety({ onInspectFile }: { onInspectFile?: (slug: string) => void }) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<SafetyFile | null>(null);
   const [note, setNote] = useState('');
@@ -44,7 +44,10 @@ export function AdminSafety() {
     {error && <p className="text-sm text-destructive">Safety queue unavailable. Files remain restricted.</p>}
     <div className="divide-y border-y">{files.map(file => <div key={file.id} className="flex items-center gap-3 py-4">
       <div className="min-w-0 flex-1"><p className="truncate font-medium">{file.name}</p><p className="text-xs text-muted-foreground">{safetyLabel(file)} · Antivirus: {file.scan_status}</p><p className="text-xs text-muted-foreground">{file.moderation_note}</p></div>
-      <Button variant="outline" onClick={() => review(file)}>Review</Button>
+      <div className="flex shrink-0 gap-2">
+        {onInspectFile && file.slug && <Button variant="outline" onClick={() => onInspectFile(file.slug)}>View in Content</Button>}
+        <Button variant="outline" onClick={() => review(file)}>Review</Button>
+      </div>
     </div>)}</div>
     {!files.length && !error && <p className="text-sm text-muted-foreground">No files awaiting review.</p>}
     <Dialog open={!!selected} onOpenChange={open => { if (!open) { setSelected(null); setUrl(''); } }}><DialogContent className="max-h-[90vh] overflow-y-auto">

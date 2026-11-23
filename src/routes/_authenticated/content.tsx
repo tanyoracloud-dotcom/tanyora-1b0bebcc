@@ -162,9 +162,16 @@ function Content() {
     try { await navigator.clipboard.writeText(url); toast.success("Link copied"); } catch { /* clipboard may be unavailable */ }
   }
 
+  const rawQuery = query.trim();
+  const querySlug = rawQuery.match(/\/s\/([A-Za-z0-9_-]{4,64})/)?.[1]?.toLowerCase() ?? "";
+  const queryLower = rawQuery.toLowerCase();
   const shown = files.filter((f) => (!kind || f.file_type === kind))
     .filter((f) => app || sourceFilter === "all" || (f.source ?? "original") === sourceFilter)
-    .filter((f) => app || !query.trim() || f.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((f) => {
+      if (app || !rawQuery) return true;
+      if (querySlug) return f.slug.toLowerCase() === querySlug;
+      return f.name.toLowerCase().includes(queryLower) || f.slug.toLowerCase().includes(queryLower);
+    })
     .sort((a, b) => {
       if (app) return 0;
       const dir = sortAsc ? 1 : -1;
@@ -189,7 +196,7 @@ function Content() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-sm">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label="Search files" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search files..." className="h-10 w-full rounded-xl border bg-card pl-10 pr-4 text-sm" />
+            <Input aria-label="Search files" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by file name or share link..." className="h-10 w-full rounded-xl border bg-card pl-10 pr-4 text-sm" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
