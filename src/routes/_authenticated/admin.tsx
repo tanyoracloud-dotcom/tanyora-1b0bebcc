@@ -43,7 +43,13 @@ export function useIsAdmin() {
 }
 
 type Tab = "overview" | "withdrawals" | "users" | "files" | "reports" | "messages" | "safety" | "channels";
-type Stats = { users: number; users_today: number; files: number; files_today: number; views: number; balance_total: number; paid_total: number; pending_count: number; pending_amount: number };
+type Stats = {
+  users: number; users_today: number;
+  files: number; files_today: number;
+  views: number; views_today?: number; views_yesterday?: number;
+  balance_total: number; paid_total: number; pending_count: number; pending_amount: number;
+};
+type DailyRow = { day: string; views: number; new_users: number; new_files: number };
 
 const PAGE = 25;
 const nf = new Intl.NumberFormat("en-US");
@@ -152,15 +158,85 @@ function Kpi({ icon: Icon, label, value, sub, loading }: { icon: ComponentType<{
 function Overview({ s, goto }: { s: Stats | undefined; goto: (t: Tab) => void }) {
   const loading = !s;
   const liability = (s?.balance_total ?? 0) + (s?.pending_amount ?? 0);
+  const [days, setDays] = useState<7 | 14 | 30>(14);
+  const { data: daily = [], isLoading: dailyLoading } = useQuery({
+    queryKey: ["admin-daily-performance", days],
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_daily_performance", { _days: days });
+      if (error) throw error;
+      return (data ?? []) as DailyRow[];
+    },
+  });
+  const maxViews = Math.max(1, ...daily.map((d) => Number(d.views)));
+  const todayKey = daily[0]?.day;
+  const yesterdayKey = daily[1]?.day;
   return (
     <div className="space-y-6">
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Growth</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi loading={loading} icon={Users} label="Total users" value={nf.format(s?.users ?? 0)} sub={`+${nf.format(s?.users_today ?? 0)} today`} />
           <Kpi loading={loading} icon={FileText} label="Total content" value={nf.format(s?.files ?? 0)} sub={`+${nf.format(s?.files_today ?? 0)} today`} />
-          <Kpi loading={loading} icon={Eye} label="Total views" value={nf.format(s?.views ?? 0)} sub="Unique daily viewers" />
+          <Kpi loading={loading} icon={Eye} label="Total views" value={nf.format(s?.views ?? 0)} sub={`+${nf.format(s?.views_today ?? 0)} today`} />
+          <Kpi loading={loading} icon={Eye} label="Today's views" value={nf.format(s?.views_today ?? 0)} sub={`Yesterday: ${nf.format(s?.views_yesterday ?? 0)}`} />
         </div>
+      </section>
+      <section className="rounded-2xl border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold">Daily performance</h2>
+            <p className="text-xs text-muted-foreground">Full recorded views, new users, and uploads by day.</p>
+          </div>
+          <div className="flex gap-1.5">
+            {([7, 14, 30] as const).map((d) => (
+              <button key={d} onClick={() => setDays(d)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${days === d ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}>
+                {d}d
+              </button>
+            ))}
+          </div>
+        </div>
+        {dailyLoading && daily.length === 0 ? <ListSkeleton /> : (
+          <div className="mt-4 overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[440px] text-left text-sm">
+              <thead className="border-b bg-muted/50 text-xs font-semibold text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5">Date</th>
+                  <th className="px-4 py-2.5">Views</th>
+                  <th className="px-4 py-2.5 text-right">New users</th>
+                  <th className="px-4 py-2.5 text-right">New uploads</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {daily.map((row) => {
+                  const v = Number(row.views);
+                  const pct = Math.round((v / maxViews) * 100);
+                  return (
+                    <tr key={row.day}>
+                      <td className="px-4 py-2.5 font-medium">
+                        <span>{fmtDate(`${row.day}T00:00:00Z`)}</span>
+                        {row.day === todayKey && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Today</span>}
+                        {row.day === yesterdayKey && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Yesterday</span>}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-3">
+                          <span className="w-14 font-semibold tabular-nums">{nf.format(v)}</span>
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                            <div className="h-full rounded-full bg-primary" style={{ width: `${v > 0 ? Math.max(4, pct) : 0}%` }} />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">+{nf.format(Number(row.new_users))}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">+{nf.format(Number(row.new_files))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Finance</h2>

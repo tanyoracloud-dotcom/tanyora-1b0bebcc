@@ -239,6 +239,13 @@
       "when": 1795457548639,
       "tag": "0033_withdrawal_hold_status",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795457720969,
+      "tag": "0034_admin_daily_performance",
+      "breakpoints": true
     }
   ]
 }

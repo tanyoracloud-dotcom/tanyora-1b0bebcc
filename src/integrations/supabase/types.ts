@@ -651,6 +651,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_daily_performance: {
+        Args: { _days?: number }
+        Returns: {
+          day: string
+          new_files: number
+          new_users: number
+          views: number
+        }[]
+      }
       admin_set_channel_settings: {
         Args: {
           _discord_channel_id: string
