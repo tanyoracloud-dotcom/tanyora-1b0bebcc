@@ -136,6 +136,13 @@ def connected(cur, telegram_id):
     row = cur.fetchone()
     return row[0] if row else None
 
+def blocked_reason(cur, telegram_id):
+    cur.execute('SELECT p.blocked, p.block_reason FROM public.telegram_accounts t JOIN public.profiles p ON p.id=t.user_id WHERE t.telegram_id=%s', (telegram_id,))
+    row = cur.fetchone()
+    if not row or not row[0]:
+        return None
+    return (row[1] or '').strip() or 'Violation of Tanyora Terms of Service.'
+
 def pair(cur, telegram_id, code):
     stable = bool(re.fullmatch(r'[A-Za-z]{15}', code))
     if not stable and not re.fullmatch(r'[a-f0-9]{32}', code):
@@ -143,7 +150,7 @@ def pair(cur, telegram_id, code):
     if stable:
         cur.execute('SELECT k.user_id FROM public.telegram_api_keys k JOIN public.profiles p ON p.id=k.user_id WHERE api_key=%s AND NOT p.blocked', (code,))
     else:
-        cur.execute('DELETE FROM public.telegram_pairing WHERE code_hash=%s AND expires_at>now() RETURNING user_id', (hashlib.sha256(code.encode()).hexdigest(),))
+        cur.execute('DELETE FROM public.telegram_pairing tp USING public.profiles p WHERE tp.user_id=p.id AND NOT p.blocked AND tp.code_hash=%s AND tp.expires_at>now() RETURNING tp.user_id', (hashlib.sha256(code.encode()).hexdigest(),))
     row = cur.fetchone()
     if not row:
         return False
@@ -247,6 +254,9 @@ def process(bot, update_id, payload, saved_file, progress=None):
             return '<b>TANYORA · '+{'profile':'PROFILE','upload':'VIDEO UPLOADER','oc':'OC CONVERTER'}[bot]+'</b>\n\n'+detail+'\n\n<b>Account connection</b>\nCopy your permanent key from Bot Info and send:\n<code>/api &lt;your key&gt;</code>\n\n/profile — Account overview\n/help — Bot commands', True
         owner = connected(cur, telegram_id)
         if not owner:
+            reason = blocked_reason(cur, telegram_id)
+            if reason is not None:
+                return '<b>🚫 ACCOUNT BLOCKED</b>\n\nYour Tanyora account has been suspended.\n\n<b>Reason</b>\n' + html.escape(reason), True
             return '<b>🔐 ACCOUNT NOT CONNECTED</b>\n\nCopy your permanent key from Bot Info and send:\n<code>/api &lt;your key&gt;</code>', True
         if bot == 'profile' or command == '/profile':
             return profile(cur, owner), True

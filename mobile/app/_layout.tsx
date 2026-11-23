@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, Text, TextInput, View } from "react-native";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
+import { Ionicons } from "@expo/vector-icons";
 
 // Cap system font scaling so large display/font settings do not blow up buttons and layouts.
 type Scalable = { defaultProps?: { maxFontSizeMultiplier?: number } };
@@ -25,6 +26,8 @@ export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
+  const [blockCheck, setBlockCheck] = useState<{ userId: string | null; checked: boolean; blocked: boolean; reason: string | null }>({ userId: null, checked: false, blocked: false, reason: null });
+  const [signingOut, setSigningOut] = useState(false);
   useEffect(() => { const t = setTimeout(() => setSplashDone(true), 1800); return () => clearTimeout(t); }, []);
   const segments = useSegments();
   const pathname = usePathname();
@@ -32,12 +35,27 @@ export default function RootLayout() {
   const sessionRef = useRef<Session | null>(null);
   useEffect(() => { sessionRef.current = session; }, [session]);
 
+  const refreshBlockStatus = useCallback(async (uid: string) => {
+    const { data, error } = await supabase.from("profiles").select("blocked, block_reason").eq("id", uid).maybeSingle();
+    if (error) { setBlockCheck(prev => prev.userId === uid ? { ...prev, checked: true } : { userId: uid, checked: true, blocked: false, reason: null }); return; }
+    setBlockCheck({ userId: uid, checked: true, blocked: !!data?.blocked, reason: data?.block_reason ?? null });
+  }, []);
+
   useEffect(() => {
     mobileAds().initialize().catch(() => {});
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const uid = session?.user.id ?? null;
+    if (!uid) { setBlockCheck({ userId: null, checked: true, blocked: false, reason: null }); return; }
+    setBlockCheck(prev => prev.userId === uid ? prev : { userId: uid, checked: false, blocked: false, reason: null });
+    void refreshBlockStatus(uid);
+    const appSub = AppState.addEventListener("change", state => { if (state === "active") void refreshBlockStatus(uid); });
+    return () => appSub.remove();
+  }, [session?.user.id, refreshBlockStatus]);
 
   // Ask for notification permission once the user is signed in.
   useEffect(() => { if (session) void setupNotifications().catch(() => {}); }, [session?.user.id]);
@@ -84,6 +102,44 @@ export default function RootLayout() {
     );
   }
 
+  if (session && (!blockCheck.checked || blockCheck.userId !== session.user.id)) {
+    return (
+      <View style={styles.center}>
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={theme.primary} />
+      </View>
+    );
+  }
+
+  if (session && blockCheck.blocked) {
+    const reason = blockCheck.reason?.trim() || "Violation of Tanyora Terms of Service.";
+    return (
+      <View style={styles.blockedWrap}>
+        <StatusBar style="dark" />
+        <View style={styles.blockedCard}>
+          <View style={styles.blockedIcon}>
+            <Ionicons name="ban-outline" size={32} color="#DC2626" />
+          </View>
+          <Text style={styles.blockedTitle}>Account Blocked</Text>
+          <Text style={styles.blockedSub}>
+            Your account{session.user.email ? ` (${session.user.email})` : ""} has been suspended by an administrator and cannot access Tanyora.
+          </Text>
+          <View style={styles.reasonBox}>
+            <Text style={styles.reasonLabel}>REASON</Text>
+            <Text style={styles.reasonText}>{reason}</Text>
+          </View>
+          <Pressable
+            style={[styles.logoutBtn, signingOut && { opacity: 0.7 }]}
+            disabled={signingOut}
+            onPress={async () => { setSigningOut(true); await supabase.auth.signOut().catch(() => {}); setSigningOut(false); }}
+          >
+            <Text style={styles.logoutText}>{signingOut ? "Logging out..." : "Log out"}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <SessionContext.Provider value={session}>
       <StatusBar style="dark" />
@@ -95,4 +151,15 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   splash: { flex: 1, backgroundColor: "#FFFFFF" },
   splashArt: { width: "100%", height: "100%" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg },
+  blockedWrap: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg, padding: 20 },
+  blockedCard: { width: "100%", maxWidth: 400, borderRadius: 20, backgroundColor: "#FFFFFF", padding: 24, alignItems: "center", borderWidth: 1, borderColor: "#E5E7EB" },
+  blockedIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: "#FEE2E2", alignItems: "center", justifyContent: "center", marginBottom: 14 },
+  blockedTitle: { fontSize: 22, fontWeight: "800", color: "#111827" },
+  blockedSub: { marginTop: 8, fontSize: 14, color: "#6B7280", textAlign: "center", lineHeight: 20 },
+  reasonBox: { marginTop: 18, width: "100%", borderRadius: 12, borderWidth: 1, borderColor: "#FECACA", backgroundColor: "#FEF2F2", padding: 14 },
+  reasonLabel: { fontSize: 11, fontWeight: "700", color: "#DC2626", letterSpacing: 0.8 },
+  reasonText: { marginTop: 6, fontSize: 14, fontWeight: "500", color: "#111827", lineHeight: 20 },
+  logoutBtn: { marginTop: 20, width: "100%", height: 46, borderRadius: 999, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center" },
+  logoutText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
 });
