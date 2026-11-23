@@ -519,12 +519,12 @@ html.in-app, html.in-app body { overscroll-behavior-y: none; }
 
 /* Website account theme: never cascades into native, review or public pages. */
 :root {
-  --account-primary: oklch(0.54 0.25 292);
-  --account-background: oklch(0.985 0.002 285);
-  --account-ink: oklch(0.21 0.018 275);
-  --account-muted-ink: oklch(0.51 0.016 275);
-  --account-border: oklch(0.935 0.006 285);
-  --account-shadow: 0 2px 14px oklch(0.22 0.02 285 / 0.045);
+  --account-primary: oklch(0.53 0.24 265);
+  --account-background: oklch(0.985 0.002 265);
+  --account-ink: oklch(0.21 0.018 265);
+  --account-muted-ink: oklch(0.51 0.016 265);
+  --account-border: oklch(0.935 0.006 265);
+  --account-shadow: 0 2px 14px oklch(0.22 0.02 265 / 0.045);
 }
 .account-web {
   --background: var(--account-background);
@@ -533,11 +533,11 @@ html.in-app, html.in-app body { overscroll-behavior-y: none; }
   --primary-foreground: oklch(1 0 0);
   --card: oklch(1 0 0);
   --card-foreground: var(--account-ink);
-  --muted: oklch(0.968 0.005 285);
+  --muted: oklch(0.968 0.005 265);
   --muted-foreground: var(--account-muted-ink);
   --border: var(--account-border);
   --input: var(--account-border);
-  --accent: oklch(0.955 0.032 295);
+  --accent: oklch(0.955 0.032 265);
   --accent-foreground: var(--account-primary);
   --ring: var(--account-primary);
   --success: oklch(0.52 0.14 155);
@@ -548,17 +548,17 @@ html.in-app, html.in-app body { overscroll-behavior-y: none; }
   letter-spacing: 0;
 }
 .dark .account-web {
-  --background: oklch(0.18 0.01 285);
-  --foreground: oklch(0.95 0.005 280);
-  --primary: oklch(0.70 0.21 292);
-  --primary-foreground: oklch(0.16 0.02 292);
-  --card: oklch(0.22 0.012 285);
+  --background: oklch(0.18 0.01 265);
+  --foreground: oklch(0.95 0.005 265);
+  --primary: oklch(0.70 0.17 265);
+  --primary-foreground: oklch(0.16 0.02 265);
+  --card: oklch(0.22 0.012 265);
   --card-foreground: var(--foreground);
-  --muted: oklch(0.27 0.012 285);
-  --muted-foreground: oklch(0.75 0.012 280);
-  --border: oklch(0.32 0.016 285);
+  --muted: oklch(0.27 0.012 265);
+  --muted-foreground: oklch(0.75 0.012 265);
+  --border: oklch(0.32 0.016 265);
   --input: var(--border);
-  --accent: oklch(0.28 0.06 292);
+  --accent: oklch(0.28 0.06 265);
   --accent-foreground: var(--primary);
   --success: oklch(0.76 0.13 160);
 }
@@ -588,12 +588,14 @@ html.in-app, html.in-app body { overscroll-behavior-y: none; }
 .account-drawer nav { padding: 14px 12px; }
 .account-drawer > div:first-of-type { background: var(--card); border-color: var(--border); }
 .account-web .storage-tile-video { background: oklch(0.965 0.02 250); color: oklch(0.45 0.16 250); }
-.account-web .storage-tile-image { background: oklch(0.965 0.025 295); color: oklch(0.48 0.2 295); }
+.account-web .storage-tile-image { background: var(--accent); color: var(--primary); }
 .account-web .storage-tile-audio { background: oklch(0.965 0.025 155); color: oklch(0.45 0.14 155); }
 .account-web .storage-tile-document { background: oklch(0.965 0.025 15); color: oklch(0.5 0.17 15); }
 .account-web .storage-tile-other { background: oklch(0.975 0.03 90); color: oklch(0.52 0.14 80); }
 .dark .account-web .storage-tile-video { background: oklch(0.27 0.04 250); color: oklch(0.78 0.12 250); }
-.dark .account-web .storage-tile-image { background: oklch(0.27 0.05 295); color: oklch(0.8 0.14 295); }
+.dark .account-web .storage-tile-image { background: var(--accent); color: var(--primary); }
+.account-web [class*="bg-violet-500/"] { background-color: var(--accent); }
+.account-web .text-violet-600, .dark .account-web .dark\:text-violet-400 { color: var(--primary); }
 .dark .account-web .storage-tile-audio { background: oklch(0.27 0.04 155); color: oklch(0.78 0.12 155); }
 .dark .account-web .storage-tile-document { background: oklch(0.27 0.04 15); color: oklch(0.8 0.13 15); }
 .dark .account-web .storage-tile-other { background: oklch(0.28 0.04 85); color: oklch(0.82 0.12 85); }
