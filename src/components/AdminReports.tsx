@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { ExternalLink, Flag, Trash2 } from "lucide-react";
+import { ExternalLink, Flag, FolderOpen, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { reportsTable } from "@/lib/reports";
@@ -21,7 +21,7 @@ export function useOpenReports(enabled: boolean) {
   });
 }
 
-export function ReportsTab() {
+export function ReportsTab({ onInspectFile }: { onInspectFile?: (slug: string) => void }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<RFilter>("open");
   const [page, setPage] = useState(0);
@@ -82,6 +82,11 @@ export function ReportsTab() {
                 </div>
                 {r.details && <p className="whitespace-pre-line rounded-xl bg-muted/50 p-3 text-xs">{r.details}</p>}
                 <div className="flex flex-wrap gap-2">
+                  {onInspectFile && (
+                    <Button size="sm" variant="outline" className="rounded-lg" onClick={() => onInspectFile(r.file_slug)}>
+                      <FolderOpen className="h-3.5 w-3.5" /> View in Content
+                    </Button>
+                  )}
                   <Button asChild size="sm" variant="outline" className="rounded-lg"><a href={`/s/${r.file_slug}`} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" /> Open</a></Button>
                   {r.status === "open" ? <>
                     <Button size="sm" variant="destructive" className="rounded-lg" onClick={() => takeDown(r.id, r.file_slug)}><Trash2 className="h-3.5 w-3.5" /> Remove file</Button>

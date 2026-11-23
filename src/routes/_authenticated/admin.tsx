@@ -71,6 +71,7 @@ function useStats() {
 function Admin() {
   const { data: isAdmin, isLoading } = useIsAdmin();
   const [tab, setTab] = useState<Tab>("overview");
+  const [fileSearch, setFileSearch] = useState("");
   const qc = useQueryClient();
   const { data: s } = useStats();
   const { data: openReports } = useOpenReports(!!isAdmin);
@@ -125,9 +126,9 @@ function Admin() {
         {tab === "overview" && <Overview s={s} goto={setTab} />}
         {tab === "withdrawals" && <Withdrawals />}
         {tab === "users" && <UsersTab />}
-        {tab === "files" && <FilesTab />}
+        {tab === "files" && <FilesTab q={fileSearch} setQ={setFileSearch} />}
         {tab === "safety" && <AdminSafety />}
-        {tab === "reports" && <ReportsTab />}
+        {tab === "reports" && <ReportsTab onInspectFile={(slug) => { setFileSearch(slug); setTab("files"); }} />}
         {tab === "messages" && <MessagesTab />}
         {tab === "channels" && <ChannelsTab />}
       </div>
@@ -513,9 +514,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 type FFilter = "all" | "original" | "converted";
 
-function FilesTab() {
+function FilesTab({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const qc = useQueryClient();
-  const [q, setQ] = useState("");
   const dq = useDebounced(q);
   const [filter, setFilter] = useState<FFilter>("all");
   const [page, setPage] = useState(0);
@@ -527,8 +527,12 @@ function FilesTab() {
     queryFn: async () => {
       let r = supabase.from("files").select("id, name, slug, file_type, size, views, created_at, owner_id, storage_path, source")
         .order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
-      const t = dq.trim().replace(/[%,()]/g, "");
-      if (t) r = r.ilike("name", `%${t}%`);
+      const raw = dq.trim();
+      const slugMatch = raw.match(/\/s\/([A-Za-z0-9_-]{4,64})/);
+      const slug = slugMatch?.[1] ?? "";
+      const t = raw.replace(/[%,()]/g, "");
+      if (slug) r = r.eq("slug", slug);
+      else if (t) r = r.or(`name.ilike.%${t}%,slug.ilike.%${t}%`);
       if (filter !== "all") r = r.eq("source", filter);
       return (await r).data ?? [];
     },
@@ -548,7 +552,7 @@ function FilesTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchBox value={q} onChange={(v) => { setQ(v); setPage(0); }} placeholder="Search by file name" />
+        <SearchBox value={q} onChange={(v) => { setQ(v); setPage(0); }} placeholder="Search by file name or share link" />
         <Chips value={filter} options={["all", "original", "converted"] as FFilter[]} onChange={(v) => { setFilter(v); setPage(0); }} />
       </div>
       <div className="overflow-hidden rounded-2xl border bg-card">
@@ -560,7 +564,7 @@ function FilesTab() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{f.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{who?.[f.owner_id]?.email ?? "Unknown owner"}</p>
-                  <p className="truncate text-xs text-muted-foreground">{f.file_type} · {formatSize(f.size)} · {nf.format(f.views)} views · {fmtDate(f.created_at)}</p>
+                  <p className="truncate text-xs text-muted-foreground">{f.file_type} · {formatSize(f.size)} · {nf.format(f.views)} views · /s/{f.slug} · {fmtDate(f.created_at)}</p>
                 </div>
                 <Button asChild size="icon" variant="ghost" aria-label="Open share page"><a href={`/s/${f.slug}`} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>
                 <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setDel({ id: f.id, name: f.name, path: f.storage_path })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
