@@ -42,6 +42,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedReferralsRouteImport } from './routes/_authenticated/referrals'
 import { Route as AuthenticatedSharedRouteImport } from './routes/_authenticated/shared'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
+import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SSlugRouteImport } from './routes/s.$slug'
@@ -213,6 +214,11 @@ const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
   path: '/support',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedUploadRoute = AuthenticatedUploadRouteImport.update({
+  id: '/upload',
+  path: '/upload',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
@@ -278,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/referrals': typeof AuthenticatedReferralsRoute
   '/shared': typeof AuthenticatedSharedRoute
   '/support': typeof AuthenticatedSupportRoute
+  '/upload': typeof AuthenticatedUploadRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/r/$code': typeof RCodeRoute
   '/s/$slug': typeof SSlugRoute
@@ -318,6 +325,7 @@ export interface FileRoutesByTo {
   '/referrals': typeof AuthenticatedReferralsRoute
   '/shared': typeof AuthenticatedSharedRoute
   '/support': typeof AuthenticatedSupportRoute
+  '/upload': typeof AuthenticatedUploadRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/r/$code': typeof RCodeRoute
   '/s/$slug': typeof SSlugRoute
@@ -360,6 +368,7 @@ export interface FileRoutesById {
   '/_authenticated/referrals': typeof AuthenticatedReferralsRoute
   '/_authenticated/shared': typeof AuthenticatedSharedRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
+  '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/r/$code': typeof RCodeRoute
   '/s/$slug': typeof SSlugRoute
@@ -402,6 +411,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/shared'
     | '/support'
+    | '/upload'
     | '/wallet'
     | '/r/$code'
     | '/s/$slug'
@@ -442,6 +452,7 @@ export interface FileRouteTypes {
     | '/referrals'
     | '/shared'
     | '/support'
+    | '/upload'
     | '/wallet'
     | '/r/$code'
     | '/s/$slug'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/_authenticated/referrals'
     | '/_authenticated/shared'
     | '/_authenticated/support'
+    | '/_authenticated/upload'
     | '/_authenticated/wallet'
     | '/r/$code'
     | '/s/$slug'
@@ -753,6 +765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSupportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/upload': {
+      id: '/_authenticated/upload'
+      path: '/upload'
+      fullPath: '/upload'
+      preLoaderRoute: typeof AuthenticatedUploadRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/wallet': {
       id: '/_authenticated/wallet'
       path: '/wallet'
@@ -810,6 +829,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReferralsRoute: typeof AuthenticatedReferralsRoute
   AuthenticatedSharedRoute: typeof AuthenticatedSharedRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
+  AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedContentConvertRoute: typeof AuthenticatedContentConvertRoute
 }
@@ -826,6 +846,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReferralsRoute: AuthenticatedReferralsRoute,
   AuthenticatedSharedRoute: AuthenticatedSharedRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
+  AuthenticatedUploadRoute: AuthenticatedUploadRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedContentConvertRoute: AuthenticatedContentConvertRoute,
 }

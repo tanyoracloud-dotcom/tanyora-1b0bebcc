@@ -3,9 +3,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Share2, Info, Mail } from "lucide-react";
+import { Share2, Info, Landmark, Wallet } from "lucide-react";
 import { useInstalledApp } from "@/lib/app-mode";
-import { Cloud, Wallet, Users, ShieldCheck, HelpCircle, ChevronRight, LogOut, Trash2, Pencil, Loader2 } from "lucide-react";
+import { Cloud, Users, ShieldCheck, HelpCircle, ChevronRight, LogOut, Trash2, Pencil, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { useProfile } from "./route";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { PAYOUT_METHODS, payoutMethod, type PayoutValue } from "@/lib/payouts";
 
 export const Route = createFileRoute("/_authenticated/profile")({ head: () => pageHead("Profile", "Your Tanyora account settings.", undefined, true), component: Profile });
 
@@ -44,7 +45,26 @@ function Profile() {
   const [editing, setEditing] = useState(false);
   const [sheet, setSheet] = useState<"about" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [payTab, setPayTab] = useState<PayoutValue>("upi");
+  const [savedPay, setSavedPay] = useState<Partial<Record<PayoutValue, string>>>({});
   useEffect(() => { if (p?.display_name) setName(p.display_name); }, [p?.display_name]);
+  useEffect(() => {
+    if (!p?.id || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(`tanyora_payout_${p.id}`);
+      if (raw) setSavedPay(JSON.parse(raw) as Partial<Record<PayoutValue, string>>);
+    } catch { /* ignore invalid local data */ }
+  }, [p?.id]);
+  function savePaymentLocal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!p?.id) return;
+    try {
+      localStorage.setItem(`tanyora_payout_${p.id}`, JSON.stringify(savedPay));
+      toast.success("Payment setting saved on this device");
+    } catch {
+      toast.error("Could not save locally");
+    }
+  }
   async function save() {
     const v = name.trim().slice(0, 60); if (!v || !p) return;
     setBusy(true);
@@ -83,41 +103,73 @@ function Profile() {
   </>;
 
   if (!app) {
-    return <div className="mx-auto max-w-2xl space-y-6">
-      <div><h1 className="text-2xl font-bold">Account settings</h1><p className="mt-1 text-sm text-muted-foreground">Manage your profile and account.</p></div>
-      <section className="account-profile relative rounded-lg px-5 pb-7 pt-8 text-center">
-        <Button size="icon" variant="ghost" aria-label="Edit profile" onClick={() => setEditing(true)} className="account-profile-edit absolute right-4 top-4"><Pencil className="h-5 w-5" /></Button>
-        <span className="account-profile-avatar mx-auto grid h-16 w-16 place-items-center rounded-full text-2xl font-semibold">{initial}</span>
-        <h2 className="mt-4 truncate text-xl font-semibold">{p?.display_name ?? "Your account"}</h2>
-        <p className="account-profile-email mt-1 truncate text-sm">{p?.email}</p>
+    const activeMethod = payoutMethod(payTab);
+    return <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Update your account settings here.</p>
+      </div>
+
+      <section className="account-card p-6">
+        <h2 className="text-base font-semibold">Payment Setting</h2>
+        <p className="mt-1 text-xs text-muted-foreground">Saved on this browser to pre-fill your withdrawal requests.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {PAYOUT_METHODS.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => setPayTab(m.value)}
+              className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors ${payTab === m.value ? "border-primary/30 bg-accent text-primary font-semibold" : "border-border bg-muted/40 text-foreground hover:bg-muted"}`}
+            >
+              {m.value === "bank" ? <Landmark className="h-4 w-4" aria-hidden="true" /> : <Wallet className="h-4 w-4" aria-hidden="true" />}
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={savePaymentLocal} className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="pay-detail" className="mb-1.5 block text-sm font-medium">{activeMethod?.detailsLabel ?? "Payout details"}</label>
+            <Input
+              id="pay-detail"
+              value={savedPay[payTab] ?? ""}
+              onChange={(e) => setSavedPay((prev) => ({ ...prev, [payTab]: e.target.value }))}
+              placeholder={activeMethod?.placeholder}
+              maxLength={300}
+              className="h-11 rounded-xl"
+            />
+          </div>
+          <Button type="submit" className="h-10 rounded-xl px-5">Save Payment Setting</Button>
+        </form>
       </section>
 
-      <MenuList items={[
-        { title: "Edit profile", sub: "Update your display name", icon: Pencil, action: () => setEditing(true) },
-        { to: "/referrals", title: "Referrals", sub: "Your invitations and commissions", icon: Users },
-        { to: "/support", title: "Help & support", sub: "Contact the Tanyora team", icon: HelpCircle },
-        { to: "/privacy", title: "Privacy policy", sub: "How your data is handled", icon: ShieldCheck },
-        { to: "/terms", title: "Terms of service", sub: "Service terms and policies", icon: Info },
-      ]} />
-
-      <section className="divide-y overflow-hidden rounded-2xl border bg-card">
-        <div className="flex items-center gap-4 px-5 py-4">
-          <Mail className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0"><p className="text-xs text-muted-foreground">Email</p><p className="truncate font-medium">{p?.email}</p></div>
+      <section className="account-card p-6">
+        <h2 className="text-base font-semibold">Profile Details</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium">Display Name</label>
+            <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 rounded-xl" />
+          </div>
+          <div>
+            <label htmlFor="profile-email" className="mb-1.5 block text-sm font-medium">Email</label>
+            <Input id="profile-email" value={p?.email ?? ""} disabled className="h-11 rounded-xl opacity-75" />
+          </div>
         </div>
-        <Button variant="ghost" asChild className="h-auto w-full justify-start gap-4 rounded-none px-5 py-4">
-          <Link to="/earnings">
-            <Wallet className="h-5 w-5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 text-left"><span className="block text-xs font-normal text-muted-foreground">Earnings & payouts</span><span className="block font-medium">View details</span></span>
-          </Link>
+        <Button type="button" disabled={busy || !name.trim()} onClick={save} className="mt-4 h-10 rounded-xl px-5">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}Save Profile
         </Button>
       </section>
 
-      <section>
-        <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">Danger zone</h2>
-        <div className="space-y-3">
-          <Button variant="outline" disabled={busy} className="h-12 w-full gap-2 text-destructive hover:text-destructive" onClick={signOut}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogOut className="h-5 w-5" />}Log out</Button>
-          <Button variant="outline" disabled={busy} className="h-12 w-full gap-2 text-destructive hover:text-destructive" onClick={removeAccount}><Trash2 className="h-5 w-5" />Delete account</Button>
+      <section className="account-card p-6">
+        <h2 className="text-base font-semibold">Account &amp; Policies</h2>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button variant="outline" asChild className="h-10 rounded-xl bg-card"><Link to="/privacy">Privacy Policy</Link></Button>
+          <Button variant="outline" asChild className="h-10 rounded-xl bg-card"><Link to="/terms">Terms of Service</Link></Button>
+          <Button variant="outline" disabled={busy} className="h-10 gap-2 rounded-xl text-destructive hover:text-destructive" onClick={signOut}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}Log out
+          </Button>
+          <Button variant="outline" disabled={busy} className="h-10 gap-2 rounded-xl text-destructive hover:text-destructive" onClick={removeAccount}>
+            <Trash2 className="h-4 w-4" />Delete Account
+          </Button>
         </div>
       </section>
       {sheets}

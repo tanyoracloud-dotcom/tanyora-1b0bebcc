@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { ArrowUpRight, Copy, KeyRound, ShieldCheck, UserRound, Video, Link2, CloudDownload, HardDrive } from "lucide-react";
+import { useState } from "react";
+import { Copy, Eye, EyeOff, UploadCloud, Link2, UserRound, Check, Clock, Send, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/site";
 import { readTelegramKey } from "@/lib/telegram-account";
-import botAvatar from "@/assets/tanyora-bot-avatar.jpg";
+
 const accountOptions = queryOptions({ queryKey: ["telegram-account-api"], queryFn: async () => {
   const [key, connection] = await Promise.all([readTelegramKey(), supabase.from("telegram_accounts").select("connected_at").maybeSingle()]);
   if (connection.error) throw connection.error;
@@ -14,32 +15,128 @@ const accountOptions = queryOptions({ queryKey: ["telegram-account-api"], queryF
 }});
 
 export const Route = createFileRoute("/_authenticated/bot-info")({
-  head: () => pageHead("Bot Info", "Connect your Tanyora account to official Telegram bots.", undefined, true),
+  head: () => pageHead("Bot API", "Manage your API key and connect official Tanyora Telegram bots.", undefined, true),
   loader: ({ context }) => context.queryClient.ensureQueryData(accountOptions),
   component: BotInfo,
 });
-const bots = [
-  ["Profile Information", "tanyora_profileinfo_bot", "Account, files, views and referral commission", true],
-  ["Video Uploader", "tanyora_videouploder_bot", "Upload videos to your Tanyora library", true],
-  ["OC Link Converter", "tanyora_linkconverter_bot", "Create your own link to a Tanyora file", true],
-  ["TeraBox Converter", "tb_to_tanyora_linkconverter_bot", "Coming soon", false],
-  ["Disk Converter", "dw_to_tanyora_linkconverter_bot", "Coming soon", false],
+
+const botCards = [
+  {
+    title: "Tanyora Upload Bot",
+    handle: "tanyora_videouploder_bot",
+    icon: UploadCloud,
+    cta: "Open Telegram Bot",
+    enabled: true,
+    items: [
+      "Upload videos directly from Telegram",
+      "Live progress status & instant share links",
+      "Files sync to your website & Android library",
+      "Connect once with your permanent API key",
+    ],
+  },
+  {
+    title: "Tanyora Link Converter",
+    handle: "tanyora_linkconverter_bot",
+    icon: Link2,
+    cta: "Open Link Bot",
+    enabled: true,
+    items: [
+      "Convert Tanyora share links into your own",
+      "95% view earnings share on converted links",
+      "Works directly inside your Telegram chat",
+      "Uses the same account API key",
+    ],
+  },
+  {
+    title: "Tanyora Profile Bot",
+    handle: "tanyora_profileinfo_bot",
+    icon: UserRound,
+    cta: "Open Profile Bot",
+    enabled: true,
+    items: [
+      "Check files, views and referral stats",
+      "Quick account overview anytime",
+      "TeraBox & Disk converters coming soon",
+      "Secure login using your API key",
+    ],
+  },
 ] as const;
+
 function BotInfo() {
   const { data } = useSuspenseQuery(accountOptions);
-  const icons = [UserRound, Video, Link2, CloudDownload, HardDrive];
-  return <div className="bot-info mx-auto max-w-4xl space-y-8">
-    <header className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-4"><img src={botAvatar} width={56} height={56} className="h-14 w-14 rounded-lg" alt="Tanyora Telegram" /><div><h1 className="font-semibold">Bot Info</h1><p className="mt-2 text-sm text-muted-foreground">Your Tanyora workspace on Telegram</p></div></div><span className="flex items-center gap-2 text-sm text-primary"><ShieldCheck className="h-4 w-4" aria-hidden="true" />{data.connected ? "Account connected" : "Ready to connect"}</span></header>
-    <section className="space-y-4 border-y py-6">
-      <h2 className="flex items-center gap-2 font-semibold"><KeyRound className="h-5 w-5 text-primary" aria-hidden="true" />Your API key</h2>
-      <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-card p-4"><code aria-label="Your API key" className="min-w-0 flex-1 break-all font-mono text-lg font-semibold">{data.key}</code><Button className="h-11 w-11 shrink-0" size="icon" aria-label="Copy API command" title="Copy API command" onClick={async () => { try { await navigator.clipboard.writeText(`/api ${data.key}`); toast.success("API command copied"); } catch { toast.error("Copy unavailable"); } }}><Copy className="h-4 w-4" /></Button></div>
-      <p className="text-sm text-muted-foreground">Private account key · Never expires · Keep it confidential</p>
-      <p className="text-sm">Connect in an official bot with <code className="font-mono text-primary">/api &lt;your key&gt;</code></p>
+  const [revealed, setRevealed] = useState(false);
+
+  async function copyCommand() {
+    try {
+      await navigator.clipboard.writeText(`/api ${data.key}`);
+      toast.success("Copied /api command");
+    } catch {
+      toast.error("Copy unavailable");
+    }
+  }
+
+  return <div className="space-y-6">
+    <div>
+      <h1 className="text-2xl font-bold">Bot API Management</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Manage your API key and review bot capabilities.</p>
+    </div>
+
+    <section className="account-card p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Primary API Key</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Use this permanent key to connect any official Tanyora bot with <code className="font-mono text-primary">/api &lt;key&gt;</code>.</p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-success/12 px-3 py-1 text-xs font-semibold text-success">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+          {data.connected ? "Active" : "Ready"}
+        </span>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center rounded-xl border bg-muted/40 px-4 py-2.5">
+          <code aria-label="Your API key" className="min-w-0 flex-1 truncate font-mono text-sm font-semibold tracking-wider">
+            {revealed ? data.key : "•".repeat(Math.max(15, data.key.length))}
+          </code>
+        </div>
+        <Button type="button" variant="outline" size="icon" aria-label={revealed ? "Hide API key" : "Show API key"} onClick={() => setRevealed((v) => !v)} className="h-10 w-10 rounded-full bg-card">
+          {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </Button>
+        <Button type="button" variant="outline" size="icon" aria-label="Copy API command" title="Copy /api command" onClick={copyCommand} className="h-10 w-10 rounded-full bg-card">
+          <Copy className="h-4 w-4" />
+        </Button>
+      </div>
     </section>
-    <section className="space-y-4"><div className="flex items-center justify-between"><h2 className="font-semibold">Official bots</h2><span className="text-xs text-muted-foreground">3 available</span></div>
-    <div className="grid gap-4 sm:grid-cols-2">{bots.map(([name, handle, description, enabled], index) => {
-      const Icon = icons[index] ?? Link2;
-      return <article key={handle} className="bot-tile flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-5"><div className="flex items-center justify-between"><div className="bot-emblem flex h-14 w-14 items-center justify-center rounded-lg border bg-accent text-primary"><Icon className="h-7 w-7" strokeWidth={1.7} aria-hidden="true" /></div><span className="text-xs font-medium text-muted-foreground">{enabled ? "Official" : "Coming soon"}</span></div><div><h3 className="font-semibold">{name}</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></div>{enabled ? <Button asChild variant="outline" className="mt-auto h-11 justify-between"><a href={`https://t.me/${handle}`} target="_blank" rel="noopener noreferrer">Open bot<ArrowUpRight className="h-4 w-4" /></a></Button> : <Button disabled variant="outline" className="mt-auto h-11">Coming soon</Button>}</article>;
-    })}</div></section>
+
+    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {botCards.map((bot) => (
+        <article key={bot.handle} className="account-card flex flex-col p-6">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-primary">
+            <bot.icon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h3 className="mt-5 text-base font-semibold">{bot.title}</h3>
+          <ul className="mt-3.5 flex-1 space-y-2.5 text-sm text-muted-foreground">
+            {bot.items.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6">
+            {bot.enabled ? (
+              <Button asChild className="h-10 gap-2 rounded-xl px-5">
+                <a href={`https://t.me/${bot.handle}`} target="_blank" rel="noopener noreferrer">
+                  <Send className="h-4 w-4" />{bot.cta}
+                </a>
+              </Button>
+            ) : (
+              <Button disabled variant="outline" className="h-10 gap-2 rounded-xl px-5">
+                <Clock className="h-4 w-4" />Stay Tuned
+              </Button>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
   </div>;
 }

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Copy, Trash2, Film, Music, FileText, Link2, Image as ImageIcon, FolderOpen, Upload, MoreVertical, Share2, Info, Pencil, Clock, Eye, Search } from "lucide-react";
+import { Copy, Trash2, Film, Music, FileText, Link2, Image as ImageIcon, FolderOpen, Upload, MoreVertical, Share2, Info, Pencil, Clock, Eye, Search, LayoutGrid, List, ArrowUpDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +65,9 @@ function Content() {
   const [makingLink, setMakingLink] = useState(false);
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"all" | "original" | "converted">("all");
+  const [sortBy, setSortBy] = useState<"name" | "date" | "views" | "size">("date");
+  const [sortAsc, setSortAsc] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const { userId } = Route.useRouteContext();
   const { data: files = [], isPending, isError, refetch } = useQuery(ownedFilesOptions(userId));
@@ -161,44 +164,57 @@ function Content() {
 
   const shown = files.filter((f) => (!kind || f.file_type === kind))
     .filter((f) => app || sourceFilter === "all" || (f.source ?? "original") === sourceFilter)
-    .filter((f) => app || !query.trim() || f.name.toLowerCase().includes(query.trim().toLowerCase()));
+    .filter((f) => app || !query.trim() || f.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => {
+      if (app) return 0;
+      const dir = sortAsc ? 1 : -1;
+      if (sortBy === "name") return a.name.localeCompare(b.name) * dir;
+      if (sortBy === "views") return ((a.views ?? 0) - (b.views ?? 0)) * dir;
+      if (sortBy === "size") return ((a.size ?? 0) - (b.size ?? 0)) * dir;
+      return (+new Date(a.created_at) - +new Date(b.created_at)) * dir;
+    });
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <div className={app ? "hidden items-center justify-between lg:flex" : "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 sm:flex sm:justify-between"}>
+    <div className={app ? "mx-auto w-full max-w-3xl" : "w-full space-y-6"}>
+      <div className={app ? "hidden items-center justify-between lg:flex" : "flex flex-wrap items-start justify-between gap-4"}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{app ? "My Files" : "My Content"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{app ? "Your uploaded files." : "Manage your uploads. Sharing becomes available after a complete safety check."}</p>
+          <h1 className="text-2xl font-bold tracking-tight">My Files</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{app ? "Your uploaded files." : "View and manage your uploaded files."}</p>
         </div>
-        {app && <Button className="gap-2" onClick={() => input.current?.click()} disabled={!!uploading}><Upload className="h-4 w-4" />Upload files</Button>}
+        {app
+          ? <Button className="gap-2" onClick={() => input.current?.click()} disabled={!!uploading}><Upload className="h-4 w-4" />Upload files</Button>
+          : <Button asChild className="h-10 gap-2 rounded-xl px-5"><Link to="/upload"><Upload className="h-4 w-4" />Upload</Link></Button>}
       </div>
       {!app && <>
-        <div className="mt-4 flex w-fit rounded-xl border bg-card p-1">
-          <Button size="sm" className="rounded-lg">All Content</Button>
-          <Button variant="ghost" size="sm" asChild className="rounded-lg"><Link to="/content/convert">Convert Link</Link></Button>
-        </div>
-        <div className="mt-5 border-y py-5">
-          <Button className="gap-2" onClick={() => input.current?.click()} disabled={!!uploading}><Upload className="h-4 w-4" />Upload files</Button>
-          {uploading && (
-            <div role="status" aria-live="polite" className="mt-3 rounded-xl border px-4 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <p className="truncate text-sm font-medium">{uploading.name}</p>
-                <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{uploading.pct >= 100 ? "Finishing" : `${Math.round(uploading.pct)}%`}</span>
-              </div>
-              <Progress value={uploading.pct} className="mt-2 h-1.5" />
-            </div>
-          )}
-          <p className="mt-2 text-xs text-muted-foreground">Files you upload here also appear in the Tanyora app, and app uploads appear here.</p>
-        </div>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-sm">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label="Search files" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by file name" className="h-11 w-full rounded-xl border bg-card pl-10 pr-4 text-sm shadow-sm outline-none focus:ring-2 focus:ring-ring" />
+            <Input aria-label="Search files" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search files..." className="h-10 w-full rounded-xl border bg-card pl-10 pr-4 text-sm" />
           </div>
-          <div className="flex w-fit rounded-xl border bg-card p-1 shadow-sm">
-            {(["all", "original", "converted"] as const).map((s) => (
-              <Button variant="ghost" size="sm" key={s} type="button" aria-pressed={sourceFilter === s} onClick={() => setSourceFilter(s)} className={`rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize transition-colors ${sourceFilter === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s === "all" ? "All" : s}</Button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Sort files by"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "name" | "date" | "views" | "size")}
+              className="h-10 rounded-xl border bg-card px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option value="date">Date</option>
+              <option value="name">Name</option>
+              <option value="views">Views</option>
+              <option value="size">Size</option>
+            </select>
+            <Button type="button" variant="outline" size="sm" onClick={() => setSortAsc((v) => !v)} className="h-10 gap-1.5 rounded-xl bg-card px-3.5 text-sm">
+              <ArrowUpDown className="h-3.5 w-3.5" />{sortAsc ? "Asc" : "Desc"}
+            </Button>
+            <div className="flex rounded-xl border bg-card p-1">
+              <button type="button" aria-label="Grid view" onClick={() => setViewMode("grid")} className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><LayoutGrid className="h-4 w-4" /></button>
+              <button type="button" aria-label="List view" onClick={() => setViewMode("list")} className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><List className="h-4 w-4" /></button>
+            </div>
+            <div className="flex rounded-xl border bg-card p-1">
+              {(["all", "original", "converted"] as const).map((s) => (
+                <button key={s} type="button" aria-pressed={sourceFilter === s} onClick={() => setSourceFilter(s)} className={`h-8 rounded-lg px-3 text-xs font-medium capitalize transition-colors ${sourceFilter === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s}</button>
+              ))}
+            </div>
           </div>
         </div>
       </>}
@@ -226,10 +242,41 @@ function Content() {
 
       {/* File list — TeraBox-style cards */}
       {isError ? <div role="alert" className="py-8 text-center"><p>Could not load your files.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>Try again</Button></div> : isPending ? <p role="status" className="py-8 text-center text-muted-foreground">Loading your files…</p> : shown.length === 0 ? (
-        <div className={app ? "mt-1 rounded-2xl border bg-card px-6 py-14 text-center shadow-sm" : "mt-6 border-t px-6 py-14 text-center"}>
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-primary/10"><FolderOpen className="h-8 w-8 text-primary" /></span>
-          <p className="mt-5 text-[15px] font-semibold">Your folder is empty</p>
-          <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">{app ? "Tap the + button below to upload your first video, photo or document. Once it's here, tap the ⋮ menu to copy its share link." : "Your uploaded files will appear here."}</p>
+        app ? (
+          <div className="mt-1 rounded-2xl border bg-card px-6 py-14 text-center shadow-sm">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-primary/10"><FolderOpen className="h-8 w-8 text-primary" /></span>
+            <p className="mt-5 text-[15px] font-semibold">Your folder is empty</p>
+            <p className="mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">Tap the + button below to upload your first video, photo or document. Once it's here, tap the ⋮ menu to copy its share link.</p>
+          </div>
+        ) : (
+          <div className="py-24 text-center text-sm text-muted-foreground">No files uploaded yet.</div>
+        )
+      ) : !app && viewMode === "grid" ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((f) => {
+            const Icon = icons[f.file_type as keyof typeof icons] ?? FileText;
+            const style = typeStyles[f.file_type] ?? typeStyles["other"];
+            return (
+              <div key={f.id} className="account-card flex flex-col justify-between p-4">
+                <div className="flex items-start gap-3">
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${style}`}><Icon className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{f.name}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{f.storage_path ? `${formatSize(f.size)} · ` : ""}{formatFileDate(f.created_at)}</p>
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" aria-label="File options" className="h-8 w-8 shrink-0 rounded-full" onClick={() => setActive(f)}>
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums"><Eye className="h-3.5 w-3.5" />{countedViews(f.views ?? 0, viewPct)} views</span>
+                  <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-primary" onClick={() => copyLink(f)}>
+                    <Copy className="h-3.5 w-3.5" />Copy Link
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="mt-1 space-y-2.5">
