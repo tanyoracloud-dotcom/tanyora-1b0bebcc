@@ -246,6 +246,13 @@
       "when": 1795457720969,
       "tag": "0034_admin_daily_performance",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795458882325,
+      "tag": "0035_min_withdrawal_10_usd",
+      "breakpoints": true
     }
   ]
 }

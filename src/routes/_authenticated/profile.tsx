@@ -14,7 +14,17 @@ import { useProfile } from "./route";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { PAYOUT_METHODS, payoutMethod, type PayoutValue } from "@/lib/payouts";
+import { BankDetailsFields } from "@/components/account/BankDetailsFields";
+import {
+  EMPTY_BANK_DETAILS,
+  PAYOUT_METHODS,
+  formatBankDetails,
+  parseBankDetails,
+  payoutMethod,
+  validateBankDetails,
+  type BankDetails,
+  type PayoutValue,
+} from "@/lib/payouts";
 
 export const Route = createFileRoute("/_authenticated/profile")({ head: () => pageHead("Profile", "Your Tanyora account settings.", undefined, true), component: Profile });
 
@@ -48,19 +58,34 @@ function Profile() {
   const [busy, setBusy] = useState(false);
   const [payTab, setPayTab] = useState<PayoutValue>("upi");
   const [savedPay, setSavedPay] = useState<Partial<Record<PayoutValue, string>>>({});
+  const [bankForm, setBankForm] = useState<BankDetails>({ ...EMPTY_BANK_DETAILS });
   useEffect(() => { if (p?.display_name) setName(p.display_name); }, [p?.display_name]);
   useEffect(() => {
     if (!p?.id || typeof window === "undefined") return;
     try {
       const raw = localStorage.getItem(`tanyora_payout_${p.id}`);
-      if (raw) setSavedPay(JSON.parse(raw) as Partial<Record<PayoutValue, string>>);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Record<PayoutValue, string>>;
+        setSavedPay(parsed);
+        setBankForm(parseBankDetails(parsed.bank));
+      }
     } catch { /* ignore invalid local data */ }
   }, [p?.id]);
   function savePaymentLocal(e: React.FormEvent) {
     e.preventDefault();
     if (!p?.id) return;
+    let nextSaved = savedPay;
+    if (payTab === "bank") {
+      const hasAny = Boolean(bankForm.accountName.trim() || bankForm.accountNumber.trim() || bankForm.ifsc.trim());
+      if (hasAny) {
+        const err = validateBankDetails(bankForm);
+        if (err) { toast.error(err); return; }
+      }
+      nextSaved = { ...savedPay, bank: formatBankDetails(bankForm) };
+      setSavedPay(nextSaved);
+    }
     try {
-      localStorage.setItem(`tanyora_payout_${p.id}`, JSON.stringify(savedPay));
+      localStorage.setItem(`tanyora_payout_${p.id}`, JSON.stringify(nextSaved));
       toast.success("Payment setting saved on this device");
     } catch {
       toast.error("Could not save locally");
@@ -128,17 +153,21 @@ function Profile() {
           ))}
         </div>
         <form onSubmit={savePaymentLocal} className="mt-5 space-y-4">
-          <div>
-            <label htmlFor="pay-detail" className="mb-1.5 block text-sm font-semibold">{activeMethod?.detailsLabel ?? "Payout details"}</label>
-            <Input
-              id="pay-detail"
-              value={savedPay[payTab] ?? ""}
-              onChange={(e) => setSavedPay((prev) => ({ ...prev, [payTab]: e.target.value }))}
-              placeholder={activeMethod?.placeholder}
-              maxLength={300}
-              className="h-11 rounded-xl font-medium"
-            />
-          </div>
+          {payTab === "bank" ? (
+            <BankDetailsFields idPrefix="settings" value={bankForm} onChange={setBankForm} />
+          ) : (
+            <div>
+              <label htmlFor="pay-detail" className="mb-1.5 block text-sm font-semibold">{activeMethod?.detailsLabel ?? "Payout details"}</label>
+              <Input
+                id="pay-detail"
+                value={savedPay[payTab] ?? ""}
+                onChange={(e) => setSavedPay((prev) => ({ ...prev, [payTab]: e.target.value }))}
+                placeholder={activeMethod?.placeholder}
+                maxLength={300}
+                className="h-11 rounded-xl font-medium"
+              />
+            </div>
+          )}
           <Button type="submit" className="h-10 rounded-full px-6 font-bold">Save Payment Setting</Button>
         </form>
       </section>

@@ -11,8 +11,20 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useProfile } from "./route";
 import { EarningShareNotice } from "@/components/EarningPercent";
 import { money } from "@/lib/format";
-import { PAYOUT_METHODS, PAYOUT_METHODS_SENTENCE, payoutMethod, type PayoutValue } from "@/lib/payouts";
+import {
+  EMPTY_BANK_DETAILS,
+  MIN_WITHDRAWAL_USD,
+  PAYOUT_METHODS,
+  PAYOUT_METHODS_SENTENCE,
+  formatBankDetails,
+  parseBankDetails,
+  payoutMethod,
+  validateBankDetails,
+  type BankDetails,
+  type PayoutValue,
+} from "@/lib/payouts";
 import { PayoutMethodIcon } from "@/components/account/PayoutMethodIcon";
+import { BankDetailsFields } from "@/components/account/BankDetailsFields";
 
 export const Route = createFileRoute("/_authenticated/earnings")({
   head: () => pageHead("Withdraw", "Manage your withdrawal requests and payout history.", undefined, true),
@@ -38,13 +50,37 @@ function Earnings() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PayoutValue>("upi");
   const [details, setDetails] = useState("");
+  const [bankForm, setBankForm] = useState<BankDetails>({ ...EMPTY_BANK_DETAILS });
 
   useEffect(() => {
-    setDetails(savedPayoutDetails(p?.id, method));
+    const saved = savedPayoutDetails(p?.id, method);
+    if (method === "bank") {
+      setBankForm(parseBankDetails(saved));
+    } else {
+      setDetails(saved);
+    }
   }, [p?.id, method]);
+
+  // Keep wallet balance, processing total and paid total fresh when opening Withdraw or returning to the tab.
+  useEffect(() => {
+    const refresh = () => {
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      qc.invalidateQueries({ queryKey: ["my-withdrawals"] });
+    };
+    refresh();
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [qc]);
 
   const { data: wd = [] } = useQuery({
     queryKey: ["my-withdrawals"],
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => (await supabase.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(50)).data ?? [],
   });
 
@@ -56,17 +92,27 @@ function Earnings() {
   async function withdraw(e: React.FormEvent) {
     e.preventDefault();
     const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt < 5) { toast.error("Minimum withdrawal is $5.00"); return; }
+    if (!Number.isFinite(amt) || amt < MIN_WITHDRAWAL_USD) { toast.error(`Minimum withdrawal is ${money(MIN_WITHDRAWAL_USD)}`); return; }
     if (amt > bal) { toast.error("Amount exceeds your available balance"); return; }
-    if (!details.trim()) { toast.error("Enter your payout details"); return; }
+    let finalDetails = details.trim();
+    if (method === "bank") {
+      const err = validateBankDetails(bankForm);
+      if (err) { toast.error(err); return; }
+      finalDetails = formatBankDetails(bankForm);
+    } else if (!finalDetails) {
+      toast.error("Enter your payout details");
+      return;
+    }
     setBusy(true);
-    const { error } = await supabase.rpc("request_withdrawal", { _amount: amt, _method: method, _details: details.trim() });
+    const { error } = await supabase.rpc("request_withdrawal", { _amount: amt, _method: method, _details: finalDetails });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Withdrawal request submitted");
     setAmount("");
-    qc.invalidateQueries({ queryKey: ["profile"] });
-    qc.invalidateQueries({ queryKey: ["my-withdrawals"] });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["profile"] }),
+      qc.invalidateQueries({ queryKey: ["my-withdrawals"] }),
+    ]);
   }
 
   const currentMethod = payoutMethod(method);
@@ -114,12 +160,12 @@ function Earnings() {
       </div>
 
       <div className="account-note px-4 py-3 text-sm font-semibold">
-        <span className="font-bold">Note:</span> Minimum withdrawal is $5.00. Requests are reviewed and paid by the admin team.
+        <span className="font-bold">Note:</span> Minimum withdrawal is {money(MIN_WITHDRAWAL_USD)}. Payouts are reviewed and processed weekly (not daily) by the admin team.
       </div>
 
       <section className="account-card p-6">
         <h2 className="text-lg font-bold">Request Withdrawal</h2>
-        <p className="mt-1 text-sm font-medium text-muted-foreground">Minimum $5.00 · Available balance: <span className="font-bold text-foreground">{money(bal)}</span></p>
+        <p className="mt-1 text-sm font-medium text-muted-foreground">Minimum {money(MIN_WITHDRAWAL_USD)} · Weekly payouts · Available balance: <span className="font-bold text-foreground">{money(bal)}</span></p>
 
         <form onSubmit={withdraw} className="mt-5 space-y-4">
           <div>
@@ -141,49 +187,74 @@ function Earnings() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="wd-amount" className="mb-1.5 block text-sm font-semibold">Amount (USD)</label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">$</span>
+          {method === "bank" ? (
+            <div className="space-y-4">
+              <div className="sm:max-w-xs">
+                <label htmlFor="wd-amount" className="mb-1.5 block text-sm font-semibold">Amount (USD)</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">$</span>
+                  <Input
+                    id="wd-amount"
+                    inputMode="decimal"
+                    type="number"
+                    step="0.01"
+                    min={MIN_WITHDRAWAL_USD}
+                    max={Math.max(MIN_WITHDRAWAL_USD, bal)}
+                    required
+                    placeholder={MIN_WITHDRAWAL_USD.toFixed(2)}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="h-11 rounded-xl pl-8 font-semibold"
+                  />
+                </div>
+              </div>
+              <BankDetailsFields idPrefix="wd" value={bankForm} onChange={setBankForm} required />
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="wd-amount" className="mb-1.5 block text-sm font-semibold">Amount (USD)</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">$</span>
+                  <Input
+                    id="wd-amount"
+                    inputMode="decimal"
+                    type="number"
+                    step="0.01"
+                  min={MIN_WITHDRAWAL_USD}
+                  max={Math.max(MIN_WITHDRAWAL_USD, bal)}
+                    required
+                  placeholder={MIN_WITHDRAWAL_USD.toFixed(2)}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="h-11 rounded-xl pl-8 font-semibold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="wd-details" className="mb-1.5 block text-sm font-semibold">{currentMethod?.detailsLabel ?? "Payout details"}</label>
                 <Input
-                  id="wd-amount"
-                  inputMode="decimal"
-                  type="number"
-                  step="0.01"
-                  min={5}
-                  max={Math.max(5, bal)}
+                  id="wd-details"
                   required
-                  placeholder="5.00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="h-11 rounded-xl pl-8 font-semibold"
+                  maxLength={300}
+                  placeholder={currentMethod?.placeholder}
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                  className="h-11 rounded-xl font-medium"
                 />
               </div>
             </div>
-            <div>
-              <label htmlFor="wd-details" className="mb-1.5 block text-sm font-semibold">{currentMethod?.detailsLabel ?? "Payout details"}</label>
-              <Input
-                id="wd-details"
-                required
-                maxLength={300}
-                placeholder={currentMethod?.placeholder}
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                className="h-11 rounded-xl font-medium"
-              />
-            </div>
-          </div>
+          )}
 
-          <p className={`text-sm font-semibold ${bal >= 5 ? "text-foreground" : "text-muted-foreground"}`}>
-            {bal < 5 ? "You need at least $5.00 available to submit a withdrawal request." : "You are ready to withdraw."}
+          <p className={`text-sm font-semibold ${bal >= MIN_WITHDRAWAL_USD ? "text-foreground" : "text-muted-foreground"}`}>
+            {bal < MIN_WITHDRAWAL_USD ? `You need at least ${money(MIN_WITHDRAWAL_USD)} available to submit a withdrawal request.` : "You are ready to withdraw. Approved requests are paid weekly."}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button type="submit" disabled={busy || bal < 5} className="h-10 rounded-full px-6 font-bold">
+            <Button type="submit" disabled={busy || bal < MIN_WITHDRAWAL_USD} className="h-10 rounded-full px-6 font-bold">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" />Submitting...</> : "Request Withdrawal"}
             </Button>
-            {bal >= 5 && (
+            {bal >= MIN_WITHDRAWAL_USD && (
               <Button type="button" variant="outline" onClick={() => setAmount(bal.toFixed(2))} className="h-10 rounded-full bg-card px-5 font-semibold">
                 Withdraw All ({money(bal)})
               </Button>
@@ -197,7 +268,35 @@ function Earnings() {
 
       <section className="account-card p-6">
         <h2 className="text-lg font-bold">Transaction History</h2>
-        <div className="mt-4 overflow-x-auto rounded-xl border">
+        <div className="mt-4 space-y-3 md:hidden">
+          {wd.length === 0 ? (
+            <p className="rounded-xl border px-4 py-8 text-center text-sm font-medium text-muted-foreground">No withdrawal history available.</p>
+          ) : wd.map((w) => (
+            <article key={w.id} className="rounded-xl border bg-background/60 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-base font-extrabold tabular-nums">{money(Number(w.amount))}</p>
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">{new Date(w.created_at).toLocaleDateString()}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <StatusBadge status={w.status} />
+                  {w.status === "held" && w.hold_until && (
+                    <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                      Until {new Date(w.hold_until).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-2 text-sm font-semibold">
+                <PayoutMethodIcon method={w.method} className="h-5 w-5 shrink-0" />
+                <span>{payoutMethod(w.method)?.label ?? w.method.toUpperCase()}</span>
+              </div>
+              <p className="mt-1.5 break-words text-xs font-medium text-muted-foreground">{w.account_details ?? "—"}</p>
+              {w.admin_note && <p className="mt-1.5 text-xs text-muted-foreground">Remark: {w.admin_note}</p>}
+            </article>
+          ))}
+        </div>
+        <div className="mt-4 hidden overflow-x-auto rounded-xl border md:block">
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead className="border-b bg-muted/50 text-xs font-bold text-muted-foreground">
               <tr>
@@ -244,7 +343,7 @@ function Earnings() {
       </section>
 
       <div className="rounded-xl border bg-card px-4 py-3.5 text-sm font-medium text-muted-foreground">
-        Minimum withdrawal is $5.00 via {PAYOUT_METHODS_SENTENCE}. Payout requests are reviewed and processed by the Tanyora team.
+        Minimum withdrawal is {money(MIN_WITHDRAWAL_USD)} via {PAYOUT_METHODS_SENTENCE}. Payout requests are reviewed and processed weekly by the Tanyora team.
       </div>
     </div>
   );

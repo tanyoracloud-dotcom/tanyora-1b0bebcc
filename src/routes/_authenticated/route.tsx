@@ -40,7 +40,7 @@ const appNav = [
 ] as const;
 export function useProfile() {
   const { userId } = Route.useRouteContext();
-  return useQuery({ queryKey: ["profile", userId], queryFn: async () => {
+  return useQuery({ queryKey: ["profile", userId], staleTime: 15_000, refetchOnWindowFocus: true, queryFn: async () => {
     const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
     if (error) throw error;
     return data;
