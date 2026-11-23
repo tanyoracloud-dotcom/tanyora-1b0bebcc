@@ -22,7 +22,6 @@ export function HomePreview({ account, signedIn, loading, error, refresh }: {
   const known = !!account;
   const name = account?.profile.display_name?.split(' ')[0] || 'there';
   const used = files.reduce((total, file) => total + (file.size || 0), 0);
-  const percent = Math.min(100, used / plan.storage * 100);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const categories = [
@@ -43,8 +42,7 @@ export function HomePreview({ account, signedIn, loading, error, refresh }: {
     <section className={s.intro}><img src={cloudArt} alt="" width="74" height="74" /><div className={s.greeting}>{greeting}, {name}<Sun aria-hidden="true" /></div><h1>Your files, <span>your space.</span></h1><p>Upload, manage, and share everything easily.</p></section>
     <section className={s.storage} aria-label="Cloud storage">
       <div className={s.storageHeader}><h2><Cloud aria-hidden="true" />Cloud Storage</h2>{destination('profile', 'View profile', s.plan, <><Award aria-hidden="true" />{known ? `${plan.name} Plan` : '—'}<ChevronRight aria-hidden="true" /></>)}</div>
-      <p className={s.used}>{known ? formatSize(used) : '—'}</p><p className={s.capacity}>{known ? `of ${plan.storage >= 1024 ** 4 ? `${plan.storage / 1024 ** 4} TB` : `${plan.storage / 1024 ** 3} GB`} used` : 'Storage details unavailable'}</p>
-      <div className={s.progressRow}><progress aria-label="Cloud storage used" max={100} value={known ? percent : 0} /><span>{known ? `${Math.round(percent)}%` : '—'}</span></div>
+      <p className={s.used}>{known ? 'Unlimited file sharing' : '—'}</p><p className={s.capacity}>{known ? `${formatSize(used)} stored` : 'Storage details unavailable'}</p>
       <div className={s.actions}>{destination('upload', 'Upload & Share', s.upload, <><CloudUpload aria-hidden="true" />Upload &amp; Share<ChevronRight aria-hidden="true" /></>)}</div>
     </section>
     <section className={s.categories} aria-label="File categories">{categories.map(({ kind, label, icon: Icon }) => <Button asChild variant="ghost" className={s.category} key={kind}><Link to="/mobileapp" search={{ screen: 'files', kind: kind as 'pdf' | 'image' | 'video' | 'audio' }} aria-label={`${label}, ${known ? files.filter(f => f.file_type === kind).length : 'unavailable'} files`}><span className={`${s.categoryIcon} ${s[kind as 'pdf' | 'image' | 'video' | 'audio']}`}><Icon aria-hidden="true" /></span><strong>{label}</strong><span className={s.categoryBottom}>{known ? `${files.filter(f => f.file_type === kind).length} files` : '—'}<ChevronRight aria-hidden="true" /></span></Link></Button>)}</section>

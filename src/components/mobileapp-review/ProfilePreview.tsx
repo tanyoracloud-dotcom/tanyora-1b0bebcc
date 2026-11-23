@@ -23,7 +23,7 @@ export function ProfilePreview({ account, signedIn }: { account: ReviewAccount |
   ] as const;
   const stats = [
     { icon: Crown, value: `${plan.name} Plan`, label: 'Current Plan', tone: '' },
-    { icon: HardDrive, value: `${(plan.storage / 1024 ** 3).toFixed(1)} GB`, label: 'Total Storage', tone: p.storage },
+    { icon: HardDrive, value: 'Unlimited', label: 'File Sharing', tone: p.storage },
     { icon: Folder, value: `${files.length} Files`, label: 'Your Files', tone: p.files },
     { icon: Link2, value: `${files.filter(f => !!f.slug).length} Links`, label: 'Shared Links', tone: p.links },
   ];
