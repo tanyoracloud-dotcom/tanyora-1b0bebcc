@@ -194,7 +194,7 @@ def profile(cur, owner):
     percent = cur.fetchone()[0]
     cur.execute('SELECT count(*) FROM public.profiles WHERE referred_by=%s', (owner,))
     referrals = cur.fetchone()[0]
-    return ('<b>TANYORA · ACCOUNT OVERVIEW</b>\n%s\n\n<b>Library</b>\nFiles  <b>%s</b>\nStorage  <b>%.1f MB</b>\nCounted views  <b>%s</b>\nEligible view share  %s%%\n\n<b>Referrals &amp; earnings</b>\nReferrals  <b>%s</b>\nCommission  <b>$%.4f</b>\nBalance  <b>$%.4f</b>\n\n<b>Your referral link</b>\nhttps://tanyora.com/r/%s\n\n10%% referral commission · No signup bonus' % (html.escape(name or 'Your account'), files, size / 1024**2, int(raw_views * percent / 100), percent, referrals, commission, balance, html.escape(code)))
+    return ('<b>TANYORA · ACCOUNT OVERVIEW</b>\n%s\n\n<b>Library</b>\nFiles  <b>%s</b>\nStorage  <b>%.1f MB</b>\nCounted views  <b>%s</b>\n\n<b>Referrals &amp; earnings</b>\nReferrals  <b>%s</b>\nCommission  <b>$%.4f</b>\nBalance  <b>$%.4f</b>\n\n<b>Your referral link</b>\nhttps://tanyora.com/r/%s\n\n10%% referral commission · No signup bonus' % (html.escape(name or 'Your account'), files, size / 1024**2, int(raw_views * percent / 100), referrals, commission, balance, html.escape(code)))
 
 def convert(cur, owner, slug):
     cur.execute('SELECT id,owner_id,name,file_type,mime,size,storage_path FROM public.files WHERE slug=%s AND public.file_is_shareable(id) FOR UPDATE', (slug,))
