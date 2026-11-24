@@ -151,7 +151,7 @@ export const GUIDES: readonly GuideArticle[] = [
       {
         heading: "Connect once with your permanent API key",
         paragraphs: [
-          "Open Bot Info in your Tanyora website dashboard, copy your permanent 15-letter API key, and send /api <your-key> to an official Tanyora bot. One connection covers all three official bots.",
+          "Open Bot Info in your Tanyora website dashboard, copy your permanent 15-letter API key, and send /api <your-key> to an official Tanyora bot. One connection covers all four official bots.",
         ],
       },
       {
@@ -163,6 +163,7 @@ export const GUIDES: readonly GuideArticle[] = [
           "Profile Bot — check your file count, storage used, counted views, referrals, and balance with /profile.",
           "Video Uploader Bot — send supported videos up to 20 MB with live upload progress, speed, and ETA; once your share link is ready, the original video message is cleaned up from chat.",
           "OC Link Converter Bot — paste an eligible Tanyora share link to add a converted copy to your own library.",
+          "TeraBox Converter Bot — paste any HTTPS TeraBox video link (up to 100 MB) to import it into My Files and get a ready-to-share Tanyora link after safety checks.",
         ],
       },
       {

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useState } from "react";
-import { Copy, Eye, EyeOff, UploadCloud, Link2, UserRound, Check, Clock, Send, CheckCircle2 } from "lucide-react";
+import { Copy, Eye, EyeOff, UploadCloud, Link2, RefreshCw, UserRound, Check, Clock, Send, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,6 +48,19 @@ const botCards = [
     ],
   },
   {
+    title: "Tanyora TeraBox Converter",
+    handle: "tb_to_tanyora_linkconverter_bot",
+    icon: RefreshCw,
+    cta: "Open TeraBox Bot",
+    enabled: true,
+    items: [
+      "Convert HTTPS TeraBox video links to Tanyora links",
+      "Supports videos up to 100 MB with safety scans",
+      "Live download & upload progress with copy/share buttons",
+      "Connect once with your permanent API key",
+    ],
+  },
+  {
     title: "Tanyora Profile Bot",
     handle: "tanyora_profileinfo_bot",
     icon: UserRound,
@@ -56,7 +69,7 @@ const botCards = [
     items: [
       "Check files, views and referral stats",
       "Quick account overview anytime",
-      "TeraBox & Disk converters coming soon",
+      "Disk converter coming soon",
       "Secure login using your API key",
     ],
   },
@@ -107,7 +120,7 @@ function BotInfo() {
       </div>
     </section>
 
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-5 md:grid-cols-2">
       {botCards.map((bot) => (
         <article key={bot.handle} className="account-card flex flex-col p-6">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-primary">
