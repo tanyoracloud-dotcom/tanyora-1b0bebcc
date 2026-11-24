@@ -12,17 +12,21 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AcceptableUseRouteImport } from './routes/acceptable-use'
+import { Route as AndroidAppRouteImport } from './routes/android-app'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChannelsRouteImport } from './routes/channels'
 import { Route as ChildSafetyRouteImport } from './routes/child-safety'
+import { Route as CloudStorageRouteImport } from './routes/cloud-storage'
 import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ContentReportingRouteImport } from './routes/content-reporting'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as CopyrightRouteImport } from './routes/copyright'
+import { Route as CreatorProgramRouteImport } from './routes/creator-program'
 import { Route as DataRetentionRouteImport } from './routes/data-retention'
 import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FileSharingRouteImport } from './routes/file-sharing'
 import { Route as GrievanceRouteImport } from './routes/grievance'
 import { Route as LawEnforcementRouteImport } from './routes/law-enforcement'
 import { Route as MobileappRouteImport } from './routes/mobileapp'
@@ -44,6 +48,8 @@ import { Route as AuthenticatedSharedRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as GuidesIndexRouteImport } from './routes/guides.index'
+import { Route as GuidesSlugRouteImport } from './routes/guides_.$slug'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SSlugRouteImport } from './routes/s.$slug'
 import { Route as AuthenticatedContentConvertRouteImport } from './routes/_authenticated/content_.convert'
@@ -64,6 +70,11 @@ const AcceptableUseRoute = AcceptableUseRouteImport.update({
   path: '/acceptable-use',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AndroidAppRoute = AndroidAppRouteImport.update({
+  id: '/android-app',
+  path: '/android-app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
@@ -77,6 +88,11 @@ const ChannelsRoute = ChannelsRouteImport.update({
 const ChildSafetyRoute = ChildSafetyRouteImport.update({
   id: '/child-safety',
   path: '/child-safety',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CloudStorageRoute = CloudStorageRouteImport.update({
+  id: '/cloud-storage',
+  path: '/cloud-storage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
@@ -104,6 +120,11 @@ const CopyrightRoute = CopyrightRouteImport.update({
   path: '/copyright',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreatorProgramRoute = CreatorProgramRouteImport.update({
+  id: '/creator-program',
+  path: '/creator-program',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DataRetentionRoute = DataRetentionRouteImport.update({
   id: '/data-retention',
   path: '/data-retention',
@@ -117,6 +138,11 @@ const DeleteAccountRoute = DeleteAccountRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FileSharingRoute = FileSharingRouteImport.update({
+  id: '/file-sharing',
+  path: '/file-sharing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GrievanceRoute = GrievanceRouteImport.update({
@@ -224,6 +250,16 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides_/$slug',
+  path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RCodeRoute = RCodeRouteImport.update({
   id: '/r/$code',
   path: '/r/$code',
@@ -254,17 +290,21 @@ const ApiPublicZapupiWebhookRoute = ApiPublicZapupiWebhookRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acceptable-use': typeof AcceptableUseRoute
+  '/android-app': typeof AndroidAppRoute
   '/auth': typeof AuthRoute
   '/channels': typeof ChannelsRoute
   '/child-safety': typeof ChildSafetyRoute
+  '/cloud-storage': typeof CloudStorageRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/contact': typeof ContactRoute
   '/content-reporting': typeof ContentReportingRoute
   '/cookies': typeof CookiesRoute
   '/copyright': typeof CopyrightRoute
+  '/creator-program': typeof CreatorProgramRoute
   '/data-retention': typeof DataRetentionRoute
   '/delete-account': typeof DeleteAccountRoute
   '/faq': typeof FaqRoute
+  '/file-sharing': typeof FileSharingRoute
   '/grievance': typeof GrievanceRoute
   '/law-enforcement': typeof LawEnforcementRoute
   '/mobileapp': typeof MobileappRoute
@@ -286,8 +326,10 @@ export interface FileRoutesByFullPath {
   '/support': typeof AuthenticatedSupportRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/r/$code': typeof RCodeRoute
   '/s/$slug': typeof SSlugRoute
+  '/guides/': typeof GuidesIndexRoute
   '/content/convert': typeof AuthenticatedContentConvertRoute
   '/api/public/delete-account': typeof ApiPublicDeleteAccountRoute
   '/api/public/zapupi-webhook': typeof ApiPublicZapupiWebhookRoute
@@ -295,17 +337,21 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acceptable-use': typeof AcceptableUseRoute
+  '/android-app': typeof AndroidAppRoute
   '/auth': typeof AuthRoute
   '/channels': typeof ChannelsRoute
   '/child-safety': typeof ChildSafetyRoute
+  '/cloud-storage': typeof CloudStorageRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/contact': typeof ContactRoute
   '/content-reporting': typeof ContentReportingRoute
   '/cookies': typeof CookiesRoute
   '/copyright': typeof CopyrightRoute
+  '/creator-program': typeof CreatorProgramRoute
   '/data-retention': typeof DataRetentionRoute
   '/delete-account': typeof DeleteAccountRoute
   '/faq': typeof FaqRoute
+  '/file-sharing': typeof FileSharingRoute
   '/grievance': typeof GrievanceRoute
   '/law-enforcement': typeof LawEnforcementRoute
   '/mobileapp': typeof MobileappRoute
@@ -327,8 +373,10 @@ export interface FileRoutesByTo {
   '/support': typeof AuthenticatedSupportRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/r/$code': typeof RCodeRoute
   '/s/$slug': typeof SSlugRoute
+  '/guides': typeof GuidesIndexRoute
   '/content/convert': typeof AuthenticatedContentConvertRoute
   '/api/public/delete-account': typeof ApiPublicDeleteAccountRoute
   '/api/public/zapupi-webhook': typeof ApiPublicZapupiWebhookRoute
@@ -338,17 +386,21 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/acceptable-use': typeof AcceptableUseRoute
+  '/android-app': typeof AndroidAppRoute
   '/auth': typeof AuthRoute
   '/channels': typeof ChannelsRoute
   '/child-safety': typeof ChildSafetyRoute
+  '/cloud-storage': typeof CloudStorageRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/contact': typeof ContactRoute
   '/content-reporting': typeof ContentReportingRoute
   '/cookies': typeof CookiesRoute
   '/copyright': typeof CopyrightRoute
+  '/creator-program': typeof CreatorProgramRoute
   '/data-retention': typeof DataRetentionRoute
   '/delete-account': typeof DeleteAccountRoute
   '/faq': typeof FaqRoute
+  '/file-sharing': typeof FileSharingRoute
   '/grievance': typeof GrievanceRoute
   '/law-enforcement': typeof LawEnforcementRoute
   '/mobileapp': typeof MobileappRoute
@@ -370,8 +422,10 @@ export interface FileRoutesById {
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/guides_/$slug': typeof GuidesSlugRoute
   '/r/$code': typeof RCodeRoute
   '/s/$slug': typeof SSlugRoute
+  '/guides/': typeof GuidesIndexRoute
   '/_authenticated/content_/convert': typeof AuthenticatedContentConvertRoute
   '/api/public/delete-account': typeof ApiPublicDeleteAccountRoute
   '/api/public/zapupi-webhook': typeof ApiPublicZapupiWebhookRoute
@@ -381,17 +435,21 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/acceptable-use'
+    | '/android-app'
     | '/auth'
     | '/channels'
     | '/child-safety'
+    | '/cloud-storage'
     | '/community-guidelines'
     | '/contact'
     | '/content-reporting'
     | '/cookies'
     | '/copyright'
+    | '/creator-program'
     | '/data-retention'
     | '/delete-account'
     | '/faq'
+    | '/file-sharing'
     | '/grievance'
     | '/law-enforcement'
     | '/mobileapp'
@@ -413,8 +471,10 @@ export interface FileRouteTypes {
     | '/support'
     | '/upload'
     | '/wallet'
+    | '/guides/$slug'
     | '/r/$code'
     | '/s/$slug'
+    | '/guides/'
     | '/content/convert'
     | '/api/public/delete-account'
     | '/api/public/zapupi-webhook'
@@ -422,17 +482,21 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/acceptable-use'
+    | '/android-app'
     | '/auth'
     | '/channels'
     | '/child-safety'
+    | '/cloud-storage'
     | '/community-guidelines'
     | '/contact'
     | '/content-reporting'
     | '/cookies'
     | '/copyright'
+    | '/creator-program'
     | '/data-retention'
     | '/delete-account'
     | '/faq'
+    | '/file-sharing'
     | '/grievance'
     | '/law-enforcement'
     | '/mobileapp'
@@ -454,8 +518,10 @@ export interface FileRouteTypes {
     | '/support'
     | '/upload'
     | '/wallet'
+    | '/guides/$slug'
     | '/r/$code'
     | '/s/$slug'
+    | '/guides'
     | '/content/convert'
     | '/api/public/delete-account'
     | '/api/public/zapupi-webhook'
@@ -464,17 +530,21 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/acceptable-use'
+    | '/android-app'
     | '/auth'
     | '/channels'
     | '/child-safety'
+    | '/cloud-storage'
     | '/community-guidelines'
     | '/contact'
     | '/content-reporting'
     | '/cookies'
     | '/copyright'
+    | '/creator-program'
     | '/data-retention'
     | '/delete-account'
     | '/faq'
+    | '/file-sharing'
     | '/grievance'
     | '/law-enforcement'
     | '/mobileapp'
@@ -496,8 +566,10 @@ export interface FileRouteTypes {
     | '/_authenticated/support'
     | '/_authenticated/upload'
     | '/_authenticated/wallet'
+    | '/guides_/$slug'
     | '/r/$code'
     | '/s/$slug'
+    | '/guides/'
     | '/_authenticated/content_/convert'
     | '/api/public/delete-account'
     | '/api/public/zapupi-webhook'
@@ -507,17 +579,21 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AcceptableUseRoute: typeof AcceptableUseRoute
+  AndroidAppRoute: typeof AndroidAppRoute
   AuthRoute: typeof AuthRoute
   ChannelsRoute: typeof ChannelsRoute
   ChildSafetyRoute: typeof ChildSafetyRoute
+  CloudStorageRoute: typeof CloudStorageRoute
   CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
   ContactRoute: typeof ContactRoute
   ContentReportingRoute: typeof ContentReportingRoute
   CookiesRoute: typeof CookiesRoute
   CopyrightRoute: typeof CopyrightRoute
+  CreatorProgramRoute: typeof CreatorProgramRoute
   DataRetentionRoute: typeof DataRetentionRoute
   DeleteAccountRoute: typeof DeleteAccountRoute
   FaqRoute: typeof FaqRoute
+  FileSharingRoute: typeof FileSharingRoute
   GrievanceRoute: typeof GrievanceRoute
   LawEnforcementRoute: typeof LawEnforcementRoute
   MobileappRoute: typeof MobileappRoute
@@ -526,8 +602,10 @@ export interface RootRouteChildren {
   SecurityRoute: typeof SecurityRoute
   TermsRoute: typeof TermsRoute
   WebsiteFinancialPolicyRoute: typeof WebsiteFinancialPolicyRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
   RCodeRoute: typeof RCodeRoute
   SSlugRoute: typeof SSlugRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   ApiPublicDeleteAccountRoute: typeof ApiPublicDeleteAccountRoute
   ApiPublicZapupiWebhookRoute: typeof ApiPublicZapupiWebhookRoute
 }
@@ -555,6 +633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AcceptableUseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/android-app': {
+      id: '/android-app'
+      path: '/android-app'
+      fullPath: '/android-app'
+      preLoaderRoute: typeof AndroidAppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -574,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/child-safety'
       fullPath: '/child-safety'
       preLoaderRoute: typeof ChildSafetyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cloud-storage': {
+      id: '/cloud-storage'
+      path: '/cloud-storage'
+      fullPath: '/cloud-storage'
+      preLoaderRoute: typeof CloudStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/community-guidelines': {
@@ -611,6 +703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CopyrightRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/creator-program': {
+      id: '/creator-program'
+      path: '/creator-program'
+      fullPath: '/creator-program'
+      preLoaderRoute: typeof CreatorProgramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/data-retention': {
       id: '/data-retention'
       path: '/data-retention'
@@ -630,6 +729,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/file-sharing': {
+      id: '/file-sharing'
+      path: '/file-sharing'
+      fullPath: '/file-sharing'
+      preLoaderRoute: typeof FileSharingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/grievance': {
@@ -779,6 +885,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides_/$slug': {
+      id: '/guides_/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$code': {
       id: '/r/$code'
       path: '/r/$code'
@@ -858,17 +978,21 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AcceptableUseRoute: AcceptableUseRoute,
+  AndroidAppRoute: AndroidAppRoute,
   AuthRoute: AuthRoute,
   ChannelsRoute: ChannelsRoute,
   ChildSafetyRoute: ChildSafetyRoute,
+  CloudStorageRoute: CloudStorageRoute,
   CommunityGuidelinesRoute: CommunityGuidelinesRoute,
   ContactRoute: ContactRoute,
   ContentReportingRoute: ContentReportingRoute,
   CookiesRoute: CookiesRoute,
   CopyrightRoute: CopyrightRoute,
+  CreatorProgramRoute: CreatorProgramRoute,
   DataRetentionRoute: DataRetentionRoute,
   DeleteAccountRoute: DeleteAccountRoute,
   FaqRoute: FaqRoute,
+  FileSharingRoute: FileSharingRoute,
   GrievanceRoute: GrievanceRoute,
   LawEnforcementRoute: LawEnforcementRoute,
   MobileappRoute: MobileappRoute,
@@ -877,8 +1001,10 @@ const rootRouteChildren: RootRouteChildren = {
   SecurityRoute: SecurityRoute,
   TermsRoute: TermsRoute,
   WebsiteFinancialPolicyRoute: WebsiteFinancialPolicyRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
   RCodeRoute: RCodeRoute,
   SSlugRoute: SSlugRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   ApiPublicDeleteAccountRoute: ApiPublicDeleteAccountRoute,
   ApiPublicZapupiWebhookRoute: ApiPublicZapupiWebhookRoute,
 }

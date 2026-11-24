@@ -253,6 +253,13 @@
       "when": 1795458882325,
       "tag": "0035_min_withdrawal_10_usd",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795489285108,
+      "tag": "0036_scale_performance_indexes",
+      "breakpoints": true
     }
   ]
 }

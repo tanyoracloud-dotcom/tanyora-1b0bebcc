@@ -13,6 +13,7 @@ from contextlib import contextmanager, closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 import requests
+from requests.adapters import HTTPAdapter
 import drive_provider as drive
 from service import db as open_db
 
@@ -27,8 +28,19 @@ BOTS = {'profile': 'TELEGRAM_PROFILE_BOT_TOKEN', 'upload': 'TELEGRAM_VIDEO_UPLOA
 MAX_TELEGRAM_BYTES = 20 * 1024 * 1024
 WAKE = threading.Event()
 HTTP = threading.local()
+STATUS_LOCK = threading.Lock()
 STATUS = {}  # (bot, update_id) -> Telegram status message id for live upload progress
 LINK = re.compile(r'https://tanyora\.com/s/[A-Za-z0-9_-]+')
+COMMAND_WORKERS = max(2, min(8, int(os.environ.get('TELEGRAM_COMMAND_WORKERS', '4'))))
+MEDIA_WORKERS = max(2, min(8, int(os.environ.get('TELEGRAM_MEDIA_WORKERS', '4'))))
+
+def http_session():
+    if not hasattr(HTTP, 'session'):
+        session = requests.Session()
+        adapter = HTTPAdapter(pool_connections=16, pool_maxsize=32)
+        session.mount('https://', adapter)
+        HTTP.session = session
+    return HTTP.session
 
 def bar(fraction):
     filled = max(0, min(12, round(fraction * 12)))
@@ -80,10 +92,14 @@ class Progress:
         self.last = now
         text = progress_card(stage, done, total, self.started)
         try:
-            if self.key in STATUS:
-                api(self.bot, 'editMessageText', {'chat_id': self.chat_id, 'message_id': STATUS[self.key], 'text': text, 'parse_mode': 'HTML'})
+            with STATUS_LOCK:
+                entry = STATUS.get(self.key)
+            if entry:
+                api(self.bot, 'editMessageText', {'chat_id': self.chat_id, 'message_id': entry[0], 'text': text, 'parse_mode': 'HTML'})
             else:
-                STATUS[self.key] = api(self.bot, 'sendMessage', {'chat_id': self.chat_id, 'text': text, 'parse_mode': 'HTML'})['message_id']
+                msg_id = api(self.bot, 'sendMessage', {'chat_id': self.chat_id, 'text': text, 'parse_mode': 'HTML'})['message_id']
+                with STATUS_LOCK:
+                    STATUS[self.key] = (msg_id, now)
         except Exception:
             pass  # progress is cosmetic; never fail the upload over it
 
@@ -103,16 +119,22 @@ def webhook_secret(bot):
     return hashlib.sha256(('tanyora-telegram-webhook:' + token(bot)).encode()).hexdigest()
 
 def api(bot, method, data):
-    if not hasattr(HTTP, 'session'):
-        HTTP.session = requests.Session()
-    response = HTTP.session.post('https://api.telegram.org/bot' + token(bot) + '/' + method, json=data, timeout=(5, 30))
-    try:
-        body = response.json()
-        if not response.ok or not body.get('ok'):
-            raise RuntimeError('Telegram request failed (HTTP %s)' % response.status_code)
-        return body.get('result')
-    finally:
-        response.close()
+    session = http_session()
+    url = 'https://api.telegram.org/bot' + token(bot) + '/' + method
+    for attempt in range(2):
+        response = session.post(url, json=data, timeout=(5, 30))
+        try:
+            body = response.json()
+            if response.status_code == 429 and attempt == 0:
+                retry_after = min(10, int((body.get('parameters') or {}).get('retry_after', 2)))
+                time.sleep(max(1, retry_after))
+                continue
+            if not response.ok or not body.get('ok'):
+                raise RuntimeError('Telegram request failed (HTTP %s)' % response.status_code)
+            return body.get('result')
+        finally:
+            response.close()
+    raise RuntimeError('Telegram request failed after retry')
 
 def private_message(update):
     message = update.get('message') or {}
@@ -209,7 +231,7 @@ def upload(bot, update_id, owner, media, progress=None):
         raise RuntimeError('Invalid Telegram file path')
     path = str(owner) + '/telegram-' + str(uuid.uuid4()) + '-' + name
     with tempfile.TemporaryFile() as temporary:
-        with requests.get('https://api.telegram.org/file/bot' + token(bot) + '/' + remote_path, stream=True, timeout=(10, 90)) as response:
+        with http_session().get('https://api.telegram.org/file/bot' + token(bot) + '/' + remote_path, stream=True, timeout=(10, 90)) as response:
             if not response.ok:
                 raise RuntimeError('Telegram download unavailable')
             total = 0
@@ -310,7 +332,9 @@ def worker(lane='commands'):
                     if result is None:
                         message = private_message(payload)
                         progress = Progress(bot, message['chat']['id'], (bot, update_id)) if lane == 'media' and message else None
-                        if progress and (bot, update_id) not in STATUS:
+                        with STATUS_LOCK:
+                            has_status = (bot, update_id) in STATUS
+                        if progress and not has_status:
                             progress('download', 0, 0, force=True)
                         result, done = process(bot, update_id, payload, fid, progress)
                         if not done:
@@ -319,7 +343,9 @@ def worker(lane='commands'):
                     message = private_message(payload)
                     if result and message:
                         body = {'chat_id': message['chat']['id'], 'text': code_links(result), 'parse_mode': 'HTML', 'link_preview_options': {'is_disabled': True}, 'reply_markup': link_keyboard(result)}
-                        status = STATUS.pop((bot, update_id), None)
+                        with STATUS_LOCK:
+                            entry = STATUS.pop((bot, update_id), None)
+                        status = entry[0] if entry else None
                         try:
                             if not status:
                                 raise LookupError
@@ -338,6 +364,20 @@ def worker(lane='commands'):
                 lease.commit()
         except Exception:
             time.sleep(5)
+
+def maintenance():
+    while True:
+        time.sleep(1800)
+        try:
+            cutoff = time.monotonic() - 3600
+            with STATUS_LOCK:
+                stale = [k for k, v in STATUS.items() if v[1] < cutoff]
+                for k in stale:
+                    STATUS.pop(k, None)
+            with db() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM public.telegram_inbox WHERE state='done' AND updated_at < now() - interval '7 days'")
+        except Exception:
+            pass
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -368,6 +408,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(503); self.end_headers()
 
 if __name__ == '__main__':
-    for lane in ('commands', 'commands', 'media', 'media'):
-        threading.Thread(target=worker, args=(lane,), daemon=True).start()
+    for _ in range(COMMAND_WORKERS):
+        threading.Thread(target=worker, args=('commands',), daemon=True).start()
+    for _ in range(MEDIA_WORKERS):
+        threading.Thread(target=worker, args=('media',), daemon=True).start()
+    threading.Thread(target=maintenance, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', 3201), Handler).serve_forever()

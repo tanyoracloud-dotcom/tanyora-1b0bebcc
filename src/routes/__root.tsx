@@ -91,8 +91,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&family=Nunito+Sans:wght@700;800;900;1000&display=swap" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;1,300;1,800&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&family=Nunito+Sans:wght@700;800;900;1000&family=Montserrat:ital,wght@0,800;1,300;1,800&display=swap",
+      },
       {
         rel: "stylesheet",
         href: appCss,
@@ -104,6 +106,29 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icon-192.png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "Tanyora",
+          url: "https://tanyora.com",
+          logo: "https://tanyora.com/icon-512.png",
+          email: "tanyora@support.com",
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "Tanyora",
+          url: "https://tanyora.com",
+          description: "Cloud storage and online file sharing platform for web and Android.",
+        }),
+      },
     ],
   }),
   shellComponent: RootShell,
