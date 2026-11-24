@@ -84,12 +84,20 @@ class TelegramRules(unittest.TestCase):
 
     def test_terabox_ready_returns_tanyora_link(self):
         cur = MagicMock()
-        cur.fetchone.side_effect = [('owner-1',), ('slug123', 'clean', True)]
+        cur.fetchone.side_effect = [('owner-1',), ('slug123', 'clean', True, 'clip.mp4', 15 * 1024 * 1024)]
         conn = MagicMock(); conn.cursor.return_value.__enter__.return_value = cur
         with patch.object(telegram, 'db') as db, patch.object(telegram, 'import_terabox', return_value=('fid-1', None)):
             db.return_value.__enter__.return_value = conn
             result, done = telegram.process('terabox', 2, {'message': {'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123}, 'text': 'https://terasharefile.com/s/1abc'}}, None)
-            self.assertTrue(done); self.assertIn('https://tanyora.com/s/slug123', result)
+            self.assertTrue(done); self.assertIn('https://tanyora.com/s/slug123', result); self.assertIn('clip.mp4', result)
+
+    def test_terabox_start_shows_usage_instructions(self):
+        cur = MagicMock()
+        conn = MagicMock(); conn.cursor.return_value.__enter__.return_value = cur
+        with patch.object(telegram, 'db') as db:
+            db.return_value.__enter__.return_value = conn
+            result, done = telegram.process('terabox', 3, {'message': {'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123}, 'text': '/start'}}, None)
+            self.assertTrue(done); self.assertIn('TERABOX CONVERTER', result); self.assertIn('How to use', result); self.assertIn('1024terabox.com', result)
 
 if __name__ == '__main__':
     unittest.main()

@@ -49,7 +49,7 @@ STATUS_LOCK = threading.Lock()
 STATUS = {}  # (bot, update_id) -> Telegram status message id for live upload progress
 LINK = re.compile(r'https://tanyora\.com/s/[A-Za-z0-9_-]+')
 COMMAND_WORKERS = max(2, min(8, int(os.environ.get('TELEGRAM_COMMAND_WORKERS', '4'))))
-MEDIA_WORKERS = max(2, min(8, int(os.environ.get('TELEGRAM_MEDIA_WORKERS', '4'))))
+MEDIA_WORKERS = max(2, min(8, int(os.environ.get('TELEGRAM_MEDIA_WORKERS', '6'))))
 
 def http_session():
     if not hasattr(HTTP, 'session'):
@@ -104,7 +104,7 @@ class Progress:
         self.bot, self.chat_id, self.key, self.last, self.started = bot, chat_id, key, 0, time.monotonic()
     def __call__(self, stage, done=0, total=0, force=False):
         now = time.monotonic()
-        if not force and now - self.last < 1.5:
+        if not force and now - self.last < 2.0:
             return
         self.last = now
         text = progress_card(stage, done, total, self.started)
@@ -237,15 +237,17 @@ def import_terabox(bot, update_id, owner, telegram_id, tb_url, progress=None):
     name, expected_size, dlink, mime = meta['name'], meta['size'], meta['dlink'], meta['mime']
     path = str(owner) + '/terabox-' + str(uuid.uuid4()) + '-' + name
     with tempfile.TemporaryFile() as temporary:
-        with http_session().get(dlink, stream=True, timeout=(15, 180), allow_redirects=True) as response:
+        with http_session().get(dlink, headers={'Accept-Encoding': 'identity'}, stream=True, timeout=(15, 180), allow_redirects=True) as response:
             if not response.ok:
                 return None, 'Could not download the video from TeraBox. Please try again.'
             header_size = int(response.headers.get('Content-Length') or 0) if (response.headers.get('Content-Length') or '').isdigit() else 0
             declared = header_size or expected_size
             if declared > MAX_TERABOX_BYTES:
                 return None, 'This TeraBox video exceeds the 100 MB safety-scan limit. Send a video up to 100 MB.'
+            if declared:
+                progress('download', 0, declared, force=True)
             total = 0
-            for chunk in response.iter_content(65536):
+            for chunk in response.iter_content(262144):
                 if not chunk:
                     continue
                 total += len(chunk)
@@ -391,13 +393,28 @@ def process(bot, update_id, payload, saved_file, progress=None):
         if command == '/api':
             return ('<b>ACCOUNT CONNECTED</b>\n\nYour account is ready across all official Tanyora bots.\n\n/profile — Account overview\nVideo Uploader — Send your video\nOC Converter — Send a Tanyora link\nTeraBox Converter — Send a TeraBox link' if pair(cur, telegram_id, argument.strip()) else '<b>Connection unavailable</b>\nCheck your private API key in Bot Info. A key already connected to another Telegram account cannot be reassigned here.'), True
         if command in ('/start', '/help'):
+            if bot == 'terabox':
+                return (
+                    '<b>TANYORA · TERABOX CONVERTER</b>\n\n'
+                    'Convert TeraBox video links into Tanyora share links saved directly to your My Files.\n\n'
+                    '<b>How to use</b>\n'
+                    '1. Copy your permanent key from <b>Bot Info</b> and send:\n'
+                    '<code>/api &lt;your key&gt;</code>\n'
+                    '2. Paste any HTTPS TeraBox video link here:\n'
+                    '<code>https://1024terabox.com/s/...</code>\n'
+                    '<code>https://terasharefile.com/s/...</code>\n'
+                    '3. Your video is downloaded, uploaded to secure cloud, safety-scanned, and returned with your Tanyora share link.\n\n'
+                    '<b>Supported</b>\n'
+                    'MP4, MOV, MKV, WEBM, AVI, M4V · Up to 100 MB\n\n'
+                    '/profile — Account overview\n'
+                    '/help — Usage instructions'
+                ), True
             detail = {
                 'profile': 'Account, library, counted views and referral earnings.',
                 'upload': 'Send a video up to 20 MB. Your share link arrives after safety checks.',
                 'oc': 'Send a Tanyora share link to add its converted copy to your library.',
-                'terabox': 'Send a TeraBox video link (up to 100 MB) to convert it into a Tanyora share link.',
             }[bot]
-            title = {'profile': 'PROFILE', 'upload': 'VIDEO UPLOADER', 'oc': 'OC CONVERTER', 'terabox': 'TERABOX CONVERTER'}[bot]
+            title = {'profile': 'PROFILE', 'upload': 'VIDEO UPLOADER', 'oc': 'OC CONVERTER'}[bot]
             return '<b>TANYORA · ' + title + '</b>\n\n' + detail + '\n\n<b>Account connection</b>\nCopy your permanent key from Bot Info and send:\n<code>/api &lt;your key&gt;</code>\n\n/profile — Account overview\n/help — Bot commands', True
         owner = connected(cur, telegram_id)
         if not owner:
@@ -413,18 +430,32 @@ def process(bot, update_id, payload, saved_file, progress=None):
     if bot == 'terabox':
         tb_url = terabox_url(text)
         if not tb_url and not saved_file:
-            return 'Send an HTTPS TeraBox video link (up to 100 MB) to convert it into a Tanyora share link.', True
+            return (
+                '<b>🔗 SEND A TERABOX LINK</b>\n\n'
+                'Paste any valid HTTPS TeraBox video link (up to 100 MB), for example:\n'
+                '<code>https://1024terabox.com/s/...</code>\n'
+                '<code>https://terasharefile.com/s/...</code>\n\n'
+                'Send /help for full instructions.'
+            ), True
         fid, error = (saved_file, None) if saved_file else import_terabox(bot, update_id, owner, telegram_id, tb_url, progress)
         if error:
             return error, True
         with db() as conn, conn.cursor() as cur:
-            cur.execute('SELECT slug,scan_status,public.file_is_shareable(id) FROM public.files WHERE id=%s AND owner_id=%s', (fid, owner))
+            cur.execute('SELECT slug,scan_status,public.file_is_shareable(id),name,size FROM public.files WHERE id=%s AND owner_id=%s', (fid, owner))
             row = cur.fetchone()
         if not row:
             return 'File no longer available.', True
-        slug, scan, ready = row
+        slug, scan, ready, fname, fsize = row
         if ready:
-            return '<b>✅ TERABOX LINK CONVERTED</b>\n\nSaved to My Files on the app and website.\n\n<b>Your Tanyora share link</b>\nhttps://tanyora.com/s/' + slug + '\n\nTap the link to copy it, or use the buttons below.', True
+            size_mb = (fsize or 0) / 1024**2
+            return (
+                '<b>✅ TERABOX LINK CONVERTED</b>\n\n'
+                '<b>File</b>  %s (%.1f MB)\n'
+                'Saved to My Files on the app and website.\n\n'
+                '<b>Your Tanyora share link</b>\n'
+                'https://tanyora.com/s/%s\n\n'
+                'Tap the link to copy it, or use the buttons below.'
+            ) % (html.escape(fname or 'video.mp4'), size_mb, slug), True
         if scan in ('pending', 'scanning'):
             if progress:
                 progress('scan')
@@ -459,7 +490,7 @@ def worker(lane='commands'):
             with db() as lease, lease.cursor() as cur:
                 media_filter = "((bot='upload' AND (payload->'message' ? 'video' OR payload->'message' ? 'document')) OR (bot='terabox' AND coalesce(payload->'message'->>'text','') ~ 'https://'))"
                 condition = media_filter if lane == 'media' else 'NOT (' + media_filter + ')'
-                cur.execute("SELECT bot,update_id,payload,file_id,result FROM public.telegram_inbox WHERE state='pending' AND attempts<5 AND (attempts=0 AND file_id IS NULL OR updated_at<now()-interval '3 seconds') AND ("+condition+") ORDER BY updated_at LIMIT 8")
+                cur.execute("SELECT bot,update_id,payload,file_id,result FROM public.telegram_inbox WHERE state='pending' AND attempts<5 AND (attempts=0 AND file_id IS NULL OR updated_at<now()-interval '1 second') AND ("+condition+") ORDER BY updated_at LIMIT 8")
                 candidates = cur.fetchall()
                 row = None
                 for candidate in candidates:
@@ -470,7 +501,7 @@ def worker(lane='commands'):
                             row = candidate
                             break
                 if not row:
-                    WAKE.wait(0.5); WAKE.clear()
+                    WAKE.wait(0.25); WAKE.clear()
                     continue
                 bot, update_id, payload, fid, result = row
                 try:
