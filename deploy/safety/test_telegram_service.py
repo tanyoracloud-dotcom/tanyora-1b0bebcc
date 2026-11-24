@@ -58,5 +58,38 @@ class TelegramRules(unittest.TestCase):
         self.assertEqual(rows[0][1]['copy_text']['text'], 'https://tanyora.com/s/abc123')
         self.assertIn('t.me/share', rows[1][0]['url'])
 
+    def test_terabox_url_validation(self):
+        self.assertEqual(telegram.terabox_url('Watch https://terasharefile.com/s/1mpVDP5D7o3aOHDy54GR0Bw now'), 'https://terasharefile.com/s/1mpVDP5D7o3aOHDy54GR0Bw')
+        self.assertEqual(telegram.terabox_url('https://1024terabox.com/s/1jV4tzRw'), 'https://1024terabox.com/s/1jV4tzRw')
+        self.assertIsNone(telegram.terabox_url('http://1024terabox.com/s/1jV4tzRw'))
+        self.assertIsNone(telegram.terabox_url('https://evil.test/s/1jV4tzRw'))
+        self.assertIsNone(telegram.terabox_url('https://1024terabox.com@evil.test/s/1jV4tzRw'))
+
+    def test_unconnected_cannot_convert_terabox(self):
+        cur = MagicMock(); cur.fetchone.return_value = None
+        conn = MagicMock(); conn.cursor.return_value.__enter__.return_value = cur
+        with patch.object(telegram, 'db') as db, patch.object(telegram, 'import_terabox') as importer:
+            db.return_value.__enter__.return_value = conn
+            result, done = telegram.process('terabox', 1, {'message': {'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123}, 'text': 'https://terasharefile.com/s/1abc'}}, None)
+            self.assertIn('ACCOUNT NOT CONNECTED', result); self.assertTrue(done); importer.assert_not_called()
+
+    def test_terabox_oversized_rejected_before_download(self):
+        fake_resp = MagicMock(ok=True)
+        fake_resp.json.return_value = {'status': 'success', 'list': [{'name': 'big.mp4', 'size': 100 * 1024 * 1024 + 1, 'type': 'video', 'is_dir': '0', 'normal_dlink': 'https://cdn.example/video.mp4'}]}
+        fake_session = MagicMock()
+        fake_session.post.return_value = fake_resp
+        with patch.dict(telegram.os.environ, {'XAPIVERSE_TERABOX_KEY': 'test-key'}), patch.object(telegram, 'http_session', return_value=fake_session):
+            meta, err = telegram.resolve_terabox('https://terasharefile.com/s/1abc')
+            self.assertIsNone(meta); self.assertIn('100 MB', err)
+
+    def test_terabox_ready_returns_tanyora_link(self):
+        cur = MagicMock()
+        cur.fetchone.side_effect = [('owner-1',), ('slug123', 'clean', True)]
+        conn = MagicMock(); conn.cursor.return_value.__enter__.return_value = cur
+        with patch.object(telegram, 'db') as db, patch.object(telegram, 'import_terabox', return_value=('fid-1', None)):
+            db.return_value.__enter__.return_value = conn
+            result, done = telegram.process('terabox', 2, {'message': {'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123}, 'text': 'https://terasharefile.com/s/1abc'}}, None)
+            self.assertTrue(done); self.assertIn('https://tanyora.com/s/slug123', result)
+
 if __name__ == '__main__':
     unittest.main()
