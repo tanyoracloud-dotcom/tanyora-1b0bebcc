@@ -11,9 +11,10 @@ export function useEarningPercent() {
   return useQuery({
     queryKey: ["earning-percent"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("payout_settings").select("earning_percent, updated_at").maybeSingle();
+      const { data, error } = await supabase.rpc("current_earning_percent");
       if (error) throw error;
-      return { percent: Number(data?.earning_percent ?? 100), updatedAt: data?.updated_at ?? null };
+      const row = data?.[0];
+      return { percent: Number(row?.earning_percent ?? 100), updatedAt: row?.updated_at ?? null };
     },
     staleTime: 60_000,
   });

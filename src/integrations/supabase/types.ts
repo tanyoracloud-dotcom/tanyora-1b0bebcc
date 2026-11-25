@@ -707,6 +707,13 @@ export type Database = {
         }
         Returns: string
       }
+      current_earning_percent: {
+        Args: never
+        Returns: {
+          earning_percent: number
+          updated_at: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
