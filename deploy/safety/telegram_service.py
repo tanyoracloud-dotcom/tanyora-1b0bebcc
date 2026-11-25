@@ -38,6 +38,7 @@ TERABOX_HOSTS = (
     'terasharelink.com', 'terasharefile.com', '1024tera.com', 'terabox.app',
     'freeterabox.com', 'mirrobox.com', 'nephobox.com', 'momerybox.com',
     'tibibox.com', 'dubox.com', '4funbox.com',
+    'teraboxshare.com', 'teraboxurl.com', 'terabox.fun', 'terabox.club', '1024terabox.app',
 )
 VIDEO_MIMES = {
     '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
@@ -160,19 +161,41 @@ def private_message(update):
         return None
     return message
 
+def message_link_text(message):
+    parts = []
+    for key in ('text', 'caption'):
+        val = message.get(key)
+        if isinstance(val, str) and val.strip():
+            parts.append(val.strip())
+    for key in ('entities', 'caption_entities'):
+        for entity in (message.get(key) or []):
+            if isinstance(entity, dict) and isinstance(entity.get('url'), str):
+                parts.append(entity['url'].strip())
+    keyboard = (message.get('reply_markup') or {}).get('inline_keyboard') or []
+    for row in keyboard:
+        if isinstance(row, list):
+            for btn in row:
+                if isinstance(btn, dict) and isinstance(btn.get('url'), str):
+                    parts.append(btn['url'].strip())
+    return '\n'.join(parts)
+
 def source_slug(value):
-    try:
-        url = urlsplit(value.strip())
+    for candidate in re.findall(r'https://[^\s<>"\']+', value or ''):
+        cleaned = candidate.rstrip('.,);!]}>"\'')
+        try:
+            url = urlsplit(cleaned)
+        except ValueError:
+            continue
         if url.scheme != 'https' or url.hostname not in ('tanyora.com', 'www.tanyora.com', 'app.tanyora.com') or url.username or url.password:
-            return None
+            continue
         match = re.fullmatch(r'/s/([A-Za-z0-9_-]{1,100})/?', url.path)
-        return match.group(1) if match else None
-    except ValueError:
-        return None
+        if match:
+            return match.group(1)
+    return None
 
 def terabox_url(value):
     for candidate in re.findall(r'https://[^\s<>"\']+', value or ''):
-        cleaned = candidate.rstrip('.,);!]')
+        cleaned = candidate.rstrip('.,);!]}>"\'')
         try:
             url = urlsplit(cleaned)
         except ValueError:
@@ -386,7 +409,8 @@ def process(bot, update_id, payload, saved_file, progress=None):
     if not message:
         return None, True
     telegram_id = message['from']['id']
-    text = message.get('text', '').strip()
+    text = (message.get('text') or message.get('caption') or '').strip()
+    link_text = message_link_text(message)
     command, _, argument = text.partition(' ')
     command = command.split('@')[0].lower()
     with db() as conn, conn.cursor() as cur:
@@ -425,10 +449,10 @@ def process(bot, update_id, payload, saved_file, progress=None):
         if bot == 'profile' or command == '/profile':
             return profile(cur, owner), True
         if bot == 'oc':
-            slug = source_slug(argument if command == '/convert' else text)
+            slug = source_slug(argument if command == '/convert' else link_text)
             return (convert(cur, owner, slug) if slug else 'Send an HTTPS Tanyora share link: https://tanyora.com/s/…'), True
     if bot == 'terabox':
-        tb_url = terabox_url(text)
+        tb_url = terabox_url(link_text)
         if not tb_url and not saved_file:
             return (
                 '<b>🔗 SEND A TERABOX LINK</b>\n\n'
@@ -488,7 +512,15 @@ def worker(lane='commands'):
     while True:
         try:
             with db() as lease, lease.cursor() as cur:
-                media_filter = "((bot='upload' AND (payload->'message' ? 'video' OR payload->'message' ? 'document')) OR (bot='terabox' AND coalesce(payload->'message'->>'text','') ~ 'https://'))"
+                media_filter = (
+                    "((bot='upload' AND (payload->'message' ? 'video' OR payload->'message' ? 'document')) "
+                    "OR (bot='terabox' AND ("
+                    "coalesce(payload->'message'->>'text','') ~ 'https://' "
+                    "OR coalesce(payload->'message'->>'caption','') ~ 'https://' "
+                    "OR coalesce((payload->'message'->'entities')::text,'') ~ 'https://' "
+                    "OR coalesce((payload->'message'->'caption_entities')::text,'') ~ 'https://' "
+                    "OR coalesce((payload->'message'->'reply_markup')::text,'') ~ 'https://')))"
+                )
                 condition = media_filter if lane == 'media' else 'NOT (' + media_filter + ')'
                 cur.execute("SELECT bot,update_id,payload,file_id,result FROM public.telegram_inbox WHERE state='pending' AND attempts<5 AND (attempts=0 AND file_id IS NULL OR updated_at<now()-interval '1 second') AND ("+condition+") ORDER BY updated_at LIMIT 8")
                 candidates = cur.fetchall()

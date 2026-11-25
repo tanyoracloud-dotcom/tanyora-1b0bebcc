@@ -99,5 +99,49 @@ class TelegramRules(unittest.TestCase):
             result, done = telegram.process('terabox', 3, {'message': {'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123}, 'text': '/start'}}, None)
             self.assertTrue(done); self.assertIn('TERABOX CONVERTER', result); self.assertIn('How to use', result); self.assertIn('1024terabox.com', result)
 
+    def test_oc_detects_link_in_text_photo_caption_and_entities(self):
+        self.assertEqual(telegram.source_slug('Watch now: https://tanyora.com/s/clip_99!'), 'clip_99')
+        msg = {
+            'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123},
+            'photo': [{'file_id': 'p1'}],
+            'caption': 'Full clip here https://tanyora.com/s/photo77',
+        }
+        cur = MagicMock(); cur.fetchone.return_value = ('owner-1',)
+        conn = MagicMock(); conn.cursor.return_value.__enter__.return_value = cur
+        with patch.object(telegram, 'db') as db, patch.object(telegram, 'convert', return_value='https://tanyora.com/s/new77') as conv:
+            db.return_value.__enter__.return_value = conn
+            result, done = telegram.process('oc', 4, {'message': msg}, None)
+            self.assertTrue(done); conv.assert_called_once_with(cur, 'owner-1', 'photo77'); self.assertIn('new77', result)
+
+    def test_terabox_detects_link_in_photo_video_caption_and_hyperlink(self):
+        photo_msg = {
+            'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123},
+            'photo': [{'file_id': 'p1'}],
+            'caption': 'Check out this clip\nhttps://1024terabox.com/s/1photoLink',
+        }
+        cur = MagicMock()
+        cur.fetchone.side_effect = [('owner-1',), ('slug_p', 'clean', True, 'vid.mp4', 5 * 1024 * 1024)]
+        conn = MagicMock(); conn.cursor.return_value.__enter__.return_value = cur
+        with patch.object(telegram, 'db') as db, patch.object(telegram, 'import_terabox', return_value=('fid-p', None)) as imp:
+            db.return_value.__enter__.return_value = conn
+            result, done = telegram.process('terabox', 5, {'message': photo_msg}, None)
+            self.assertTrue(done); self.assertIn('https://tanyora.com/s/slug_p', result)
+            self.assertEqual(imp.call_args.args[4], 'https://1024terabox.com/s/1photoLink')
+
+        video_entity_msg = {
+            'chat': {'id': 123, 'type': 'private'}, 'from': {'id': 123},
+            'video': {'file_id': 'v1'},
+            'caption': 'Tap Watch Now',
+            'caption_entities': [{'type': 'text_link', 'offset': 4, 'length': 9, 'url': 'https://terasharefile.com/s/1hiddenLink'}],
+        }
+        cur2 = MagicMock()
+        cur2.fetchone.side_effect = [('owner-1',), ('slug_v', 'clean', True, 'vid2.mp4', 8 * 1024 * 1024)]
+        conn2 = MagicMock(); conn2.cursor.return_value.__enter__.return_value = cur2
+        with patch.object(telegram, 'db') as db, patch.object(telegram, 'import_terabox', return_value=('fid-v', None)) as imp2:
+            db.return_value.__enter__.return_value = conn2
+            result2, done2 = telegram.process('terabox', 6, {'message': video_entity_msg}, None)
+            self.assertTrue(done2); self.assertIn('https://tanyora.com/s/slug_v', result2)
+            self.assertEqual(imp2.call_args.args[4], 'https://terasharefile.com/s/1hiddenLink')
+
 if __name__ == '__main__':
     unittest.main()
