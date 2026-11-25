@@ -267,6 +267,13 @@
       "when": 1795577959640,
       "tag": "0037_restrict_payout_settings_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795578086159,
+      "tag": "0038_admin_user_metrics_and_referrals",
+      "breakpoints": true
     }
   ]
 }

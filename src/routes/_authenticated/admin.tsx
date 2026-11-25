@@ -23,6 +23,7 @@ import { MessagesTab, useNewMessages } from "@/components/AdminMessages";
 import { AdminSafety } from "@/components/AdminSafety";
 import { AdminEarningPercent } from "@/components/EarningPercent";
 import { ChannelsTab } from "@/components/AdminChannels";
+import { AdminUserReferralsDialog, type AdminUserSummary } from "@/components/AdminUserReferralsDialog";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => pageHead("Admin", "Tanyora admin panel.", undefined, true),
@@ -492,6 +493,7 @@ function UsersTab() {
   const [adjust, setAdjust] = useState<{ id: string; name: string; amount: string } | null>(null);
   const [blockTarget, setBlockTarget] = useState<{ id: string; name: string; blocked: boolean; reason: string } | null>(null);
   const [pwTarget, setPwTarget] = useState<{ id: string; name: string; password: string } | null>(null);
+  const [inspectUser, setInspectUser] = useState<AdminUserSummary | null>(null);
   const setPassword = useServerFn(adminSetPassword);
   async function savePassword() {
     if (!pwTarget || pwTarget.password.length < 8) { toast.error("Password must be at least 8 characters"); return; }
@@ -502,15 +504,26 @@ function UsersTab() {
     queryKey: ["admin-users", dq, filter, page],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      let r = supabase.from("profiles").select("id, display_name, email, referral_code, plan, balance, paid_total, blocked, block_reason, created_at")
+      let r = supabase.from("profiles").select("id, display_name, email, referral_code, referral_earnings, plan, balance, paid_total, blocked, block_reason, created_at")
         .order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
       const t = dq.trim().replace(/[%,()]/g, "");
-      if (t) r = r.or(`email.ilike.%${t}%,display_name.ilike.%${t}%,referral_code.eq.${t}`);
+      if (t) r = r.or(`email.ilike.%${t}%,display_name.ilike.%${t}%,referral_code.eq.${t},referral_short_code.eq.${t},referral_letter_code.eq.${t},referral_random_code.eq.${t}`);
       if (filter !== "all") r = r.eq("blocked", filter === "blocked");
       return (await r).data ?? [];
     },
   });
   const rows = data ?? [];
+  const userIds = rows.map((u) => u.id);
+  const { data: metricsMap } = useQuery({
+    queryKey: ["admin-user-metrics", userIds.join(",")],
+    enabled: userIds.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data: m, error } = await supabase.rpc("admin_user_metrics", { _user_ids: userIds });
+      if (error) throw error;
+      return Object.fromEntries((m ?? []).map((row) => [row.user_id, row]));
+    },
+  });
 
   async function update(id: string, blocked: boolean | null, delta: number | null, msg: string) {
     const { error } = await supabase.rpc("admin_update_user", { _id: id, _blocked: blocked as boolean, _balance_delta: delta as number });
@@ -542,8 +555,23 @@ function UsersTab() {
           <ul className="divide-y">
             {rows.map((u) => {
               const name = u.display_name || u.email || "User";
+              const m = metricsMap?.[u.id];
+              const totalViews = Number(m?.total_views ?? 0);
+              const fileCount = Number(m?.file_count ?? 0);
+              const referralCount = Number(m?.referral_count ?? 0);
+              const openDetails = () => setInspectUser({
+                id: u.id,
+                name,
+                email: u.email,
+                totalViews,
+                fileCount,
+                referralCount,
+                referralEarnings: Number(u.referral_earnings ?? 0),
+                referrerName: m?.referrer_name ?? null,
+                referrerEmail: m?.referrer_email ?? null,
+              });
               return (
-                <li key={u.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
+                <li key={u.id} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold uppercase text-accent-foreground">{name.slice(0, 1)}</span>
                     <div className="min-w-0">
@@ -552,17 +580,34 @@ function UsersTab() {
                         {u.blocked && <span className="shrink-0 rounded-md bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive">Blocked</span>}
                       </div>
                       <p className="truncate text-xs text-muted-foreground">{u.email} · Joined {fmtDate(u.created_at)}</p>
+                      {m?.referrer_email && (
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          Referred by{" "}
+                          <button
+                            type="button"
+                            className="font-medium text-primary hover:underline"
+                            onClick={() => { setQ(m.referrer_email!); setPage(0); }}
+                          >
+                            {m.referrer_email}
+                          </button>
+                        </p>
+                      )}
                       {u.blocked && u.block_reason && (
                         <p className="mt-0.5 truncate text-xs font-medium text-destructive">Reason: {u.block_reason}</p>
                       )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center md:w-80">
-                    
+                  <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 lg:w-[340px]">
+                    <Stat label="Views" value={nf.format(totalViews)} />
+                    <button type="button" onClick={openDetails} className="rounded-lg bg-muted/60 px-2 py-1.5 text-center transition-colors hover:bg-primary/10">
+                      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Referrals</div>
+                      <div className="truncate text-sm font-semibold text-primary">{nf.format(referralCount)}</div>
+                    </button>
                     <Stat label="Balance" value={money(Number(u.balance))} />
                     <Stat label="Paid" value={money(Number(u.paid_total))} />
                   </div>
-                  <div className="grid grid-cols-3 gap-2 md:w-72">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-80">
+                    <Button size="sm" variant="outline" className="rounded-lg" onClick={openDetails}>Referrals</Button>
                     <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setAdjust({ id: u.id, name, amount: "" })}>Adjust</Button>
                     <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setPwTarget({ id: u.id, name, password: "" })}>Password</Button>
                     <Button size="sm" variant={u.blocked ? "outline" : "destructive"} className="rounded-lg" onClick={() => setBlockTarget({ id: u.id, name, blocked: u.blocked, reason: u.block_reason ?? "" })}>
@@ -647,6 +692,12 @@ function UsersTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AdminUserReferralsDialog
+        user={inspectUser}
+        onClose={() => setInspectUser(null)}
+        onSearchUser={(email) => { setQ(email); setPage(0); }}
+      />
     </div>
   );
 }

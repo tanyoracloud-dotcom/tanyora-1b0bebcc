@@ -692,6 +692,29 @@ export type Database = {
         Args: { _balance_delta: number; _blocked: boolean; _id: string }
         Returns: undefined
       }
+      admin_user_metrics: {
+        Args: { _user_ids: string[] }
+        Returns: {
+          file_count: number
+          referral_count: number
+          referrer_email: string
+          referrer_id: string
+          referrer_name: string
+          total_views: number
+          user_id: string
+        }[]
+      }
+      admin_user_referrals: {
+        Args: { _user_id: string }
+        Returns: {
+          commission_earned: number
+          display_name: string
+          email: string
+          joined_at: string
+          referred_id: string
+          total_views: number
+        }[]
+      }
       attach_signup_referral: { Args: { _code: string }; Returns: boolean }
       channel_links: { Args: never; Returns: Json }
       claim_file_view: { Args: { _slug: string }; Returns: boolean }
