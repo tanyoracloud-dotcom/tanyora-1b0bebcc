@@ -78,7 +78,7 @@ export default function Uploader() {
         <View style={s.info}><View style={s.infoIcon}><Ionicons name="shield-checkmark" size={25} color={theme.primary} /></View><Text style={s.infoText}>Only the files you choose are uploaded. They appear on the website too.</Text><Ionicons name="cloud" size={42} color={theme.track} /></View>
         {current && <View style={s.status} accessibilityLiveRegion="polite"><ActivityIndicator color={theme.primary} /><View style={{ flex: 1 }}><Text style={s.statusTitle} numberOfLines={1}>Uploading {current.name}</Text><Text style={s.muted}>{formatSize(current.size)} {current.step && `· ${current.step}`}</Text></View></View>}
         {done > 0 && !current && <View style={s.status} accessibilityLiveRegion="polite"><Ionicons name="checkmark-circle" size={26} color={theme.success} /><Text style={[s.statusTitle, { flex: 1 }]}>{done} file{done > 1 ? "s" : ""} uploaded</Text><Pressable accessibilityRole="button" accessibilityLabel="View uploaded files" onPress={() => router.replace("/content")} style={s.back}><Text style={s.blue}>View</Text></Pressable></View>}
-        <InlineBanner />
+        <InlineBanner slot="upload" />
       </ScrollView>
 
       <Modal visible={notice} transparent animationType="slide" onRequestClose={() => setNotice(false)}>

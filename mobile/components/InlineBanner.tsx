@@ -2,28 +2,37 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import mobileAds, { BannerAd, BannerAdSize, TestIds } from "react-native-google-mobile-ads";
-import { ADS } from "../lib/config";
+import { ADS, ADS_DISABLED } from "../lib/config";
+import { canRequestBannerAd, recordBannerAdRequested } from "../lib/ad-guard";
 
 /** Single labelled 320x50 banner placed at screen footers, mounted only while focused and active. */
-export function InlineBanner() {
+export function InlineBanner({ slot = "default" }: { slot?: string }) {
   const [muted, setMuted] = useState(false);
   const [failed, setFailed] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [allowed, setAllowed] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === "active");
 
   useFocusEffect(useCallback(() => {
     setFocused(true);
+    if (!ADS_DISABLED && canRequestBannerAd(slot)) {
+      recordBannerAdRequested(slot);
+      setAllowed(true);
+    } else {
+      setAllowed(false);
+    }
     return () => setFocused(false);
-  }, []));
+  }, [slot]));
 
   useEffect(() => {
+    if (ADS_DISABLED) return;
     mobileAds().setAppMuted(true);
     setMuted(true);
     const subscription = AppState.addEventListener("change", state => setForeground(state === "active"));
     return () => subscription.remove();
   }, []);
 
-  if (!muted || !focused || !foreground || failed) return null;
+  if (ADS_DISABLED || !muted || !focused || !allowed || !foreground || failed) return null;
   return <View style={s.wrap} accessibilityLabel="Advertisement">
     <Text style={s.label}>Advertisement</Text>
     <View style={s.slot}>

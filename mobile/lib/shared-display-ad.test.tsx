@@ -22,7 +22,7 @@ vi.mock("../node_modules/react-native-google-mobile-ads/lib/commonjs/index.js", 
   TestIds: { BANNER: "official-test-banner" }, BannerAdSize: { MEDIUM_RECTANGLE: "MEDIUM_RECTANGLE" },
   BannerAd: (props: any) => { ads.request(props); return createElement("div", { "data-testid": "display-ad" }); },
 }));
-vi.mock("./config", () => ({ ADS: { banner: "owner-banner" } }));
+vi.mock("./config", () => ({ ADS: { banner: "owner-banner" }, ADS_DISABLED: false }));
 import { SharedDisplayAd } from "../components/SharedDisplayAd";
 
 describe("Quiet shared-viewer display ads", () => {

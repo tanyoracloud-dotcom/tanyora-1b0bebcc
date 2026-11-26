@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { WebView } from "react-native-webview";
@@ -7,7 +7,7 @@ import { AdEventType, InterstitialAd, RewardedAd, RewardedAdEventType, TestIds }
 import { formatSize, iconFor } from "../lib/files";
 import { Screen, Button, Card } from "./ui";
 import { supabase } from "../lib/supabase";
-import { ADS } from "../lib/config";
+import { ADS, ADS_DISABLED } from "../lib/config";
 import { theme } from "../lib/theme";
 import { useSession } from "../app/_layout";
 import { Motion } from "./Motion";
@@ -57,7 +57,8 @@ const REASONS = [
 
 export function PlayerScreen({ slug }: { slug: string }) {
   const session = useSession();
-  const { st, open, adBusy, adUnavailable, showAdThenOpen, continueWithoutAd, countView } = useSharedPlayback(slug, session?.user.id, loadSharedFile, createPlaybackAd, recordPlaybackView, canShowFullscreenAd);
+  const allowPlaybackAd = () => !ADS_DISABLED && canShowFullscreenAd(Date.now(), (AppState?.currentState ?? "active") === "active");
+  const { st, open, adBusy, adUnavailable, showAdThenOpen, continueWithoutAd, countView } = useSharedPlayback(slug, session?.user.id, loadSharedFile, createPlaybackAd, recordPlaybackView, allowPlaybackAd);
   const [report, setReport] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const { width, height } = useWindowDimensions();

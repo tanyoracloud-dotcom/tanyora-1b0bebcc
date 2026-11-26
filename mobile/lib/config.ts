@@ -17,6 +17,14 @@ export const ADS = {
   rewarded: process.env.EXPO_PUBLIC_ADMOB_REWARDED ?? "ca-app-pub-2600116803972478/6356430794",
   banner: process.env.EXPO_PUBLIC_ADMOB_BANNER ?? "ca-app-pub-2600116803972478/3271136873",
 };
+export const ADS_DISABLED = process.env.EXPO_PUBLIC_ADS_DISABLED === "true";
+export const TEST_DEVICE_IDS = [
+  "EMULATOR",
+  ...(process.env.EXPO_PUBLIC_ADMOB_TEST_DEVICES ?? "")
+    .split(",")
+    .map(id => id.trim())
+    .filter(Boolean),
+];
 
 export const shareLink = (slug: string) => `${SHARE_URL}/s/${slug}`;
 export const LEGAL = [

@@ -11,8 +11,10 @@ import { Stack, router, usePathname, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Linking from "expo-linking";
 import type { Session } from "@supabase/supabase-js";
-import mobileAds from "react-native-google-mobile-ads";
+import mobileAds, { MaxAdContentRating } from "react-native-google-mobile-ads";
 import { supabase } from "../lib/supabase";
+import { ADS_DISABLED, TEST_DEVICE_IDS } from "../lib/config";
+import { hydrateAdGuard } from "../lib/ad-guard";
 import { theme } from "../lib/theme";
 import { sharedDestination } from "../lib/account-rules";
 import { setupNotifications } from "../lib/notifications";
@@ -42,10 +44,13 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    mobileAds()
-      .setRequestConfiguration({ testDeviceIdentifiers: ["EMULATOR"] })
-      .then(() => mobileAds().initialize())
-      .catch(() => {});
+    void hydrateAdGuard();
+    if (!ADS_DISABLED) {
+      mobileAds()
+        .setRequestConfiguration({ testDeviceIdentifiers: TEST_DEVICE_IDS, maxAdContentRating: MaxAdContentRating.T })
+        .then(() => mobileAds().initialize())
+        .catch(() => {});
+    }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();

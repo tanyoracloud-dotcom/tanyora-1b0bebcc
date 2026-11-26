@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import mobileAds, { BannerAd, BannerAdSize, TestIds } from "react-native-google-mobile-ads";
-import { ADS } from "../lib/config";
+import { ADS, ADS_DISABLED } from "../lib/config";
 import { DISPLAY_AD_HEIGHT, DISPLAY_AD_WIDTH } from "../lib/display-ad";
 import { theme } from "../lib/theme";
 
@@ -16,6 +16,7 @@ export function SharedDisplayAd({ compact = false }: { compact?: boolean } = {})
     return () => setFocused(false);
   }, []));
   useEffect(() => {
+    if (ADS_DISABLED) return;
     // Mute the advertising SDK, not the user's video/audio player.
     mobileAds().setAppMuted(true);
     setMuted(true);
@@ -23,7 +24,7 @@ export function SharedDisplayAd({ compact = false }: { compact?: boolean } = {})
     return () => subscription.remove();
   }, []);
 
-  if (!muted || !focused || !foreground || failed) return null;
+  if (ADS_DISABLED || !muted || !focused || !foreground || failed) return null;
   return <View style={[styles.placement, compact && styles.compact]}>
     <Text style={styles.label}>Advertisement</Text>
     <View style={styles.creative}>

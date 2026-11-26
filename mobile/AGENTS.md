@@ -8,4 +8,4 @@
 - Release AABs must run R8/ProGuard (`enableProguardInReleaseBuilds` via `expo-build-properties` in `app.json`) because Google Play's DEX obfuscation threshold warns below 25% and can affect visibility and publishing after its deadline.
 
 # AdMob traffic safety
-- Keep at most one labelled, focus/foreground-gated banner per screen at the bottom (never hidden at 1px/opacity 0 or placed between interactive controls), never show exit/back interstitials, always use official `TestIds` in `__DEV__`, and gate full-screen playback ads with `mobile/lib/ad-guard.ts` so invalid-traffic spikes do not trigger publisher suspensions.
+- Keep at most one labelled, focus/foreground-gated banner per screen at the bottom (never hidden at 1px/opacity 0 or placed between interactive controls), never show exit/back interstitials, always use official `TestIds` in `__DEV__`, configure `TEST_DEVICE_IDS` and `ADS_DISABLED` via `mobile/lib/config.ts`, and gate full-screen (30s cooldown, 12/hour, 40/day persisted in AsyncStorage) and banner reload frequency with `mobile/lib/ad-guard.ts` so invalid-traffic spikes do not trigger publisher suspensions.
