@@ -1,7 +1,7 @@
 # Tanyora Roadmap
 
 - [x] Remove native screen/display/back ads; retain video-opening ads only and verify playback safety tests.
-- [ ] Build signed 1.1.12 APK/AAB with versionCode 17 and verify/deliver both artifacts.
+- [ ] Build signed 1.1.12 APK/AAB with versionCode 17 and verify/deliver both artifacts. Blocked: Expo Android free-build quota exhausted; owner plan upgrade or quota reset required. Local build cannot run here because Java and Android SDK are absent. No new APK/AAB was produced; physical-device playback remains unverified.
 
 - [x] Fix video playback failures (double-encoded signed URLs causing 403) and 1–2 min startup delay (missing `Accept-Ranges`, slow Drive gateway roundtrips, `HEAD` full-GET, HTTP/1.0, unpooled sessions, hot-media range cache) in `deploy/safety/drive_service.py` & `drive_provider.py`, plus web/mobile video player robustness.
 - [x] Run unit tests for Drive adapter, web video player, and mobile app.
