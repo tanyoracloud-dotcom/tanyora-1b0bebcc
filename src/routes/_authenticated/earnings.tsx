@@ -43,7 +43,7 @@ function savedPayoutDetails(userId: string | undefined, method: PayoutValue): st
   }
 }
 
-function Earnings() {
+export function Earnings() {
   const { data: p } = useProfile();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -85,7 +85,6 @@ function Earnings() {
   });
 
   const bal = Number(p?.balance ?? 0);
-  const refEarn = Number(p?.referral_earnings ?? 0);
   const paidTotal = Number(p?.paid_total ?? 0);
   const pendingAmt = wd.filter((w) => w.status === "pending" || w.status === "approved" || w.status === "held").reduce((s, w) => s + Number(w.amount), 0);
 
@@ -135,10 +134,7 @@ function Earnings() {
             <span className="text-sm font-semibold text-muted-foreground">Available</span>
             <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-primary"><Wallet className="h-4 w-4" aria-hidden="true" /></span>
           </div>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight tabular-nums">
-            {money(bal)}
-            {refEarn > 0 && <span className="ml-2 text-xs font-semibold text-muted-foreground">+ {money(refEarn)}</span>}
-          </p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight tabular-nums">{money(bal)}</p>
         </article>
         <article className="account-metric p-5">
           <div className="flex items-center justify-between gap-3">
