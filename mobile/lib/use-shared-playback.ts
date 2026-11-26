@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isAdNoFill } from "./ad-error";
+import { allowsPlaybackAd } from "./playback-ad-policy";
 
 export type SharedPlaybackFile = { kind: "ok"; name: string; file_type: string; mime: string | null; source: string; url: string };
 export type SharedPlaybackState = { kind: "loading" } | { kind: "missing" } | { kind: "expired" } | SharedPlaybackFile;
@@ -53,7 +54,7 @@ export function useSharedPlayback(slug: string, viewerId: string | undefined,
 
   function showAdThenOpen() {
     if (busy.current || visible.file.kind !== "ok" || visible.open) return;
-    if (!canRequestAd()) {
+    if (!allowsPlaybackAd(visible.file.file_type) || !canRequestAd()) {
       setState(previous => ({ ...previous, open: true, adBusy: false, adUnavailable: false }));
       return;
     }
@@ -89,6 +90,8 @@ export function useSharedPlayback(slug: string, viewerId: string | undefined,
       }));
       subscriptions.push(ad.subscribe("loaded", () => {
         if (finished || !valid()) return;
+        // A loaded ad must not appear after the app backgrounds or its limit changes.
+        if (!canRequestAd()) { finish(true); return; }
         // The timeout is for no-fill/loading only, never for an already shown ad.
         if (timer !== undefined) clearTimeout(timer);
         try { void ad.show().catch(() => finish(false)); } catch { finish(false); }

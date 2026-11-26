@@ -2,7 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSharedPlayback, type PlaybackAd, type SharedPlaybackState } from "./use-shared-playback";
 
-const file: SharedPlaybackState = { kind: "ok", name: "Photo", file_type: "image", mime: "image/jpeg", source: "original", url: "https://example.com/signed" };
+const file: SharedPlaybackState = { kind: "ok", name: "Video", file_type: "video", mime: "video/mp4", source: "original", url: "https://example.com/signed" };
 function deferred() {
   let resolve: (value: SharedPlaybackState) => void = () => {};
   const promise = new Promise<SharedPlaybackState>(done => { resolve = done; });
@@ -25,6 +25,35 @@ function setup() {
 beforeEach(() => vi.useRealTimers());
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("shared playback lifecycle", () => {
+  it("does not show a late loaded video ad after foreground eligibility is lost", async () => {
+    let active = true;
+    const listeners = new Map<string, () => void>();
+    const show = vi.fn().mockResolvedValue(undefined);
+    const ad: PlaybackAd = { subscribe: (event, fn) => { listeners.set(event, fn); return () => {}; }, load: vi.fn(), show };
+    const load = vi.fn().mockResolvedValue(file);
+    const record = vi.fn();
+    const h = renderHook(() => useSharedPlayback("A", "viewer", load, () => ad, record, () => active));
+    await waitFor(() => expect(h.result.current.st.kind).toBe("ok"));
+    act(() => h.result.current.showAdThenOpen());
+    active = false;
+    act(() => listeners.get("loaded")?.());
+    expect(show).not.toHaveBeenCalled();
+    expect(h.result.current.open).toBe(true);
+    act(() => h.result.current.countView());
+    expect(record).not.toHaveBeenCalled();
+  });
+  it.each(["image", "audio", "pdf", "document"])("opens %s without requesting an ad or crediting a rewarded view", async fileType => {
+    const load = vi.fn().mockResolvedValue({ ...file, file_type: fileType });
+    const create = vi.fn();
+    const record = vi.fn();
+    const h = renderHook(() => useSharedPlayback("A", "viewer", load, create, record));
+    await waitFor(() => expect(h.result.current.st.kind).toBe("ok"));
+    act(() => h.result.current.showAdThenOpen());
+    expect(h.result.current.open).toBe(true);
+    expect(create).not.toHaveBeenCalled();
+    act(() => h.result.current.countView());
+    expect(record).not.toHaveBeenCalled();
+  });
   it("ignores late file A after file B loads", async () => {
     const a = deferred(), b = deferred();
     const load = vi.fn().mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);

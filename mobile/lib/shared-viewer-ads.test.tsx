@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ open: false, width: 390, height: 844, kind: "ok", type: "video", shown: vi.fn() }));
@@ -33,21 +33,15 @@ vi.mock("./shared-file", () => ({ loadSharedFile: vi.fn() }));
 vi.mock("./use-shared-playback", () => ({ useSharedPlayback: () => ({ st: { kind: state.kind, name: "Shared file", file_type: state.type, url: "https://storage.example/file" }, open: state.open, adBusy: false, adUnavailable: false, countView: state.shown, showAdThenOpen: vi.fn() }) }));
 import { PlayerScreen } from "../components/Player";
 
-describe("Shared viewer bottom ad integration", () => {
+describe("Shared viewer has no display placements", () => {
   beforeEach(() => { state.open = false; state.width = 390; state.height = 844; state.kind = "ok"; state.type = "video"; });
-  it("shows a single bottom display ad below the unopened shared file", () => {
+  it("does not mount a display ad before opening a shared video", () => {
     render(<PlayerScreen slug="shared" />);
-    expect(screen.getAllByTestId("ad")).toHaveLength(1);
+    expect(screen.queryByTestId("ad")).toBeNull();
   });
-  it.each(["video", "image", "document"])("keeps a single bottom ad below an opened portrait %s", type => {
+  it.each(["video", "image", "document"])("does not mount a display ad around an opened %s", type => {
     state.open = true; state.type = type;
     render(<PlayerScreen slug="shared" />);
-    expect(screen.getAllByTestId("ad")).toHaveLength(1);
-  });
-  it("removes the ad when video enters fullscreen", () => {
-    state.open = true;
-    render(<PlayerScreen slug="shared" />);
-    fireEvent.click(screen.getByRole("button", { name: "Rotate video" }));
     expect(screen.queryByTestId("ad")).toBeNull();
   });
   it("does not show ads on expired shared files", () => {

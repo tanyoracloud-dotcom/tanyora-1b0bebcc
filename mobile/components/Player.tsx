@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { WebView } from "react-native-webview";
@@ -14,8 +14,6 @@ import { Motion } from "./Motion";
 import { loadSharedFile } from "../lib/shared-file";
 import { MediaPlayer } from "./MediaPlayer";
 import { useSharedPlayback, type PlaybackAd } from "../lib/use-shared-playback";
-import { SharedDisplayAd } from "./SharedDisplayAd";
-import { canShowSharedDisplayAd } from "../lib/display-ad";
 import { canShowFullscreenAd, recordFullscreenAdShown } from "../lib/ad-guard";
 
 type Shared = { name: string; file_type: string; mime: string | null; size: number; source: string; url: string };
@@ -60,10 +58,7 @@ export function PlayerScreen({ slug }: { slug: string }) {
   const allowPlaybackAd = () => !ADS_DISABLED && canShowFullscreenAd(Date.now(), (AppState?.currentState ?? "active") === "active");
   const { st, open, adBusy, adUnavailable, showAdThenOpen, continueWithoutAd, countView } = useSharedPlayback(slug, session?.user.id, loadSharedFile, createPlaybackAd, recordPlaybackView, allowPlaybackAd);
   const [report, setReport] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
-  const { width, height } = useWindowDimensions();
-  useEffect(() => { setReport(false); setFullscreen(false); }, [slug, session?.user.id]);
-  const displayAd = canShowSharedDisplayAd({ ready: st.kind === "ok", width, height, fullscreen, adBusy, reportOpen: report });
+  useEffect(() => { setReport(false); }, [slug, session?.user.id]);
   const fileType = st.kind === "ok" ? st.file_type : "other";
   const tint = theme.cat[fileType] ?? theme.cat.other;
   const tintIcon = iconFor(fileType) as keyof typeof Ionicons.glyphMap;
@@ -104,20 +99,19 @@ export function PlayerScreen({ slug }: { slug: string }) {
             <View style={{ gap: 6 }}>
               <Text style={pv.name} numberOfLines={2}>{st.name}</Text>
               <Text style={pv.size}>{formatSize(st.size)}</Text>
-              <Text style={pv.adDisclosure}>A short ad may play before this file opens.</Text>
+              {st.file_type === "video" && <Text style={pv.adDisclosure}>A short ad may play before this video opens.</Text>}
             </View>
             {adUnavailable && <Text accessibilityRole="alert" style={pv.notice}>The ad could not load. Check your connection and allow ads for Tanyora, then try again.</Text>}
             {adUnavailable && <Button label="Continue" icon="play" variant="outline" onPress={continueWithoutAd} style={{ alignSelf: "stretch" }} />}
           </View></Motion>
         )}
-        {st.kind === "ok" && open && <Viewer file={st} onShown={countView} onFullscreenChange={setFullscreen} />}
+        {st.kind === "ok" && open && <Viewer file={st} onShown={countView} />}
         {st.kind === "ok" && open && (
           <Pressable onPress={() => setReport(true)} style={{ flexDirection: "row", alignSelf: "center", alignItems: "center", gap: 6, padding: 8 }}>
             <Ionicons name="flag-outline" size={15} color={theme.muted} />
             <Text style={{ color: theme.muted }}>Report this file</Text>
           </Pressable>
         )}
-        {displayAd && <SharedDisplayAd key={`${slug}:${session?.user.id ?? ""}`} />}
       </ScrollView>
       <ReportSheet visible={report} onClose={() => setReport(false)} onSend={sendReport} />
     </Screen>
@@ -134,9 +128,9 @@ function Notice({ icon, title, text }: { icon: keyof typeof Ionicons.glyphMap; t
   );
 }
 
-function Viewer({ file, onShown, onFullscreenChange }: { file: Shared; onShown: () => void; onFullscreenChange: (fullscreen: boolean) => void }) {
+function Viewer({ file, onShown }: { file: Shared; onShown: () => void }) {
   if (file.file_type === "image") return <Image source={{ uri: file.url }} onLoad={onShown} resizeMode="contain" style={{ width: "100%", aspectRatio: 1, borderRadius: 16, backgroundColor: "#000" }} />;
-  if (file.file_type === "video" || file.file_type === "audio") return <MediaPlayer url={file.url} title={file.name} audio={file.file_type === "audio"} onPlaying={onShown} onFullscreenChange={onFullscreenChange} />;
+  if (file.file_type === "video" || file.file_type === "audio") return <MediaPlayer url={file.url} title={file.name} audio={file.file_type === "audio"} onPlaying={onShown} />;
   return <View style={{ height: 520, borderRadius: 16, overflow: "hidden" }}><WebView source={{ uri: `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(file.url)}` }} onLoadEnd={onShown} /></View>;
 }
 

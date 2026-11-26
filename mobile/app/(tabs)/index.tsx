@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import { Screen } from "../../components/ui";
 import { HomeDashboard } from "../../components/HomeDashboard";
 import { FileCard } from "../../components/FileCard";
-import { InlineBanner } from "../../components/InlineBanner";
 import { useProfile } from "../../lib/useProfile";
 import { currentPlan } from "../../lib/account-rules";
 import { useSession } from "../_layout";
@@ -27,7 +26,6 @@ export default function Home() {
     categories={CATEGORIES.map(c => ({ ...c, count: files.filter(f => f.file_type === c.kind).length }))}
     loading={loading} refreshing={refreshing} error={error} hasFiles={files.length > 0}
     recentFiles={files.slice(0, 3).map(f => <FileCard key={f.id} file={f} onChange={reload} presentation="home" />)}
-    ad={<InlineBanner slot="home" />}
     onUpload={() => router.push("/uploader")} onFiles={() => router.push("/content")}
     onProfile={() => router.push("/profile")} onCategory={kind => router.push({ pathname: "/content", params: { kind } })} onRefresh={reload}
   /></View></Screen>;

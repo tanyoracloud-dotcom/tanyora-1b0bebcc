@@ -5,7 +5,6 @@ import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Empty, Button } from "../../components/ui";
 import { FileCard } from "../../components/FileCard";
-import { InlineBanner } from "../../components/InlineBanner";
 import { useFiles } from "../../lib/useFiles";
 import { CATEGORIES } from "../../lib/files";
 import { libraryTheme as t } from "../../lib/library-theme";
@@ -62,7 +61,6 @@ export default function Files() {
         {error && <View style={s.error}><Text style={s.errorText}>{error}</Text><Button label="Try again" onPress={reload} variant="outline" /></View>}
       </View>}
       renderItem={({ item }) => <FileCard file={item} onChange={reload} presentation="library" selectionMode={selectionMode} selected={selected.includes(item.id)} onToggleSelection={() => setSelected(ids => toggleSelected(ids, item.id))} onStartSelection={() => { setSelectionMode(true); setSelected(ids => ids.includes(item.id) ? ids : [...ids, item.id]); }} />}
-      ListFooterComponent={list.length > 0 ? <InlineBanner slot="files" /> : null}
       ItemSeparatorComponent={() => <View style={s.separator} />}
       ListEmptyComponent={<Empty icon="folder-open-outline" title={loading ? "Loading…" : "No files found"} />}
     />
