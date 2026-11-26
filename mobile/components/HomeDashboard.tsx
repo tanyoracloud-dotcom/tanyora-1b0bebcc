@@ -3,7 +3,6 @@ import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, u
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Button, Empty } from "./ui";
-import { InlineBanner } from "./InlineBanner";
 import { homeTheme as t } from "../lib/home-theme";
 
 type Category = { kind: string; label: string; icon: keyof typeof Ionicons.glyphMap; count: number };
@@ -57,8 +56,6 @@ export function HomeDashboard(p: Props) {
       </View>
     </LinearGradient>
 
-    <InlineBanner />
-
     <View style={s.categories}>
       {p.categories.map(c => {
         const color = t.categories[c.kind];
@@ -68,8 +65,6 @@ export function HomeDashboard(p: Props) {
         </Pressable>;
       })}
     </View>
-
-    <InlineBanner />
 
     <View style={s.recent}>
       <View style={s.recentHeader}><Text accessibilityRole="header" style={s.recentTitle}>Recent Files</Text><Pressable accessibilityRole="button" accessibilityLabel="View all files" onPress={p.onFiles} style={({ pressed }) => [s.viewAll, pressed && s.pressed]}><Text style={s.viewAllText}>View all</Text><Ionicons accessible={false} name="chevron-forward" size={18} color={t.primary} /></Pressable></View>

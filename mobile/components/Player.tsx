@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { WebView } from "react-native-webview";
-import { router } from "expo-router";
-import { AdEventType, InterstitialAd, RewardedAd, RewardedAdEventType } from "react-native-google-mobile-ads";
+import { AdEventType, InterstitialAd, RewardedAd, RewardedAdEventType, TestIds } from "react-native-google-mobile-ads";
 import { formatSize, iconFor } from "../lib/files";
 import { Screen, Button, Card } from "./ui";
 import { supabase } from "../lib/supabase";
@@ -17,17 +16,29 @@ import { MediaPlayer } from "./MediaPlayer";
 import { useSharedPlayback, type PlaybackAd } from "../lib/use-shared-playback";
 import { SharedDisplayAd } from "./SharedDisplayAd";
 import { canShowSharedDisplayAd } from "../lib/display-ad";
+import { canShowFullscreenAd, recordFullscreenAdShown } from "../lib/ad-guard";
 
 type Shared = { name: string; file_type: string; mime: string | null; size: number; source: string; url: string };
 function createPlaybackAd(): PlaybackAd {
-  if (ADS.rewarded) {
-    const rewarded = RewardedAd.createForAdRequest(ADS.rewarded);
+  const rewardedUnit = __DEV__ ? TestIds.REWARDED : ADS.rewarded;
+  const interstitialUnit = __DEV__ ? TestIds.INTERSTITIAL : ADS.interstitial;
+  if (rewardedUnit) {
+    const rewarded = RewardedAd.createForAdRequest(rewardedUnit);
     const ev = { loaded: RewardedAdEventType.LOADED, closed: AdEventType.CLOSED, error: AdEventType.ERROR, earned: RewardedAdEventType.EARNED_REWARD } as const;
-    return { requiresReward: true, subscribe: (event, callback) => rewarded.addAdEventListener(ev[event] as never, callback as never), load: () => rewarded.load(), show: () => rewarded.show() };
+    return {
+      requiresReward: true,
+      subscribe: (event, callback) => rewarded.addAdEventListener(ev[event] as never, callback as never),
+      load: () => rewarded.load(),
+      show: async () => { recordFullscreenAdShown(); await rewarded.show(); },
+    };
   }
-  const ad = InterstitialAd.createForAdRequest(ADS.interstitial);
+  const ad = InterstitialAd.createForAdRequest(interstitialUnit);
   const events = { loaded: AdEventType.LOADED, closed: AdEventType.CLOSED, error: AdEventType.ERROR };
-  return { subscribe: (event, callback) => ad.addAdEventListener(events[event as keyof typeof events], callback), load: () => ad.load(), show: () => ad.show() };
+  return {
+    subscribe: (event, callback) => ad.addAdEventListener(events[event as keyof typeof events], callback),
+    load: () => ad.load(),
+    show: async () => { recordFullscreenAdShown(); await ad.show(); },
+  };
 }
 // supabase-js requests are lazy: without then() the view request is never sent.
 async function recordPlaybackView(slug: string) {
@@ -46,33 +57,11 @@ const REASONS = [
 
 export function PlayerScreen({ slug }: { slug: string }) {
   const session = useSession();
-  const { st, open, adBusy, adUnavailable, showAdThenOpen, continueWithoutAd, countView } = useSharedPlayback(slug, session?.user.id, loadSharedFile, createPlaybackAd, recordPlaybackView);
+  const { st, open, adBusy, adUnavailable, showAdThenOpen, continueWithoutAd, countView } = useSharedPlayback(slug, session?.user.id, loadSharedFile, createPlaybackAd, recordPlaybackView, canShowFullscreenAd);
   const [report, setReport] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const { width, height } = useWindowDimensions();
   useEffect(() => { setReport(false); setFullscreen(false); }, [slug, session?.user.id]);
-  const exitAd = useRef<InterstitialAd | null>(null);
-  const exitReady = useRef(false);
-  useEffect(() => {
-    if (!open) return;
-    const ad = InterstitialAd.createForAdRequest(ADS.interstitial);
-    exitAd.current = ad; exitReady.current = false;
-    const offs = [ad.addAdEventListener(AdEventType.LOADED, () => { exitReady.current = true; }), ad.addAdEventListener(AdEventType.ERROR, () => { exitReady.current = false; })];
-    ad.load();
-    return () => { offs.forEach(off => off()); exitAd.current = null; exitReady.current = false; };
-  }, [open, slug]);
-  function leave() {
-    const ad = exitAd.current;
-    if (!ad || !exitReady.current) return router.back();
-    exitReady.current = false;
-    const off = ad.addAdEventListener(AdEventType.CLOSED, () => { off(); router.back(); });
-    try { ad.show(); } catch { off(); router.back(); }
-  }
-  useEffect(() => {
-    if (!open || fullscreen) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => { leave(); return true; });
-    return () => sub.remove();
-  }, [open, fullscreen]);
   const displayAd = canShowSharedDisplayAd({ ready: st.kind === "ok", width, height, fullscreen, adBusy, reportOpen: report });
   const fileType = st.kind === "ok" ? st.file_type : "other";
   const tint = theme.cat[fileType] ?? theme.cat.other;
@@ -86,9 +75,8 @@ export function PlayerScreen({ slug }: { slug: string }) {
   }
 
   return (
-    <Screen title={st.kind === "ok" ? st.name : "Shared file"} back onBack={open ? leave : undefined}>
+    <Screen title={st.kind === "ok" ? st.name : "Shared file"} back>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-        {displayAd && <SharedDisplayAd compact key={`top:${slug}:${session?.user.id ?? ""}`} />}
         {st.kind === "loading" && <ActivityIndicator color={theme.primary} style={{ marginTop: 60 }} />}
         {st.kind === "missing" && <Notice icon="alert-circle-outline" title="File not found" text="This link was removed or never existed." />}
         {st.kind === "expired" && <Notice icon="time-outline" title="Link expired" text="Ask the owner for a new link." />}
@@ -115,6 +103,7 @@ export function PlayerScreen({ slug }: { slug: string }) {
             <View style={{ gap: 6 }}>
               <Text style={pv.name} numberOfLines={2}>{st.name}</Text>
               <Text style={pv.size}>{formatSize(st.size)}</Text>
+              <Text style={pv.adDisclosure}>A short ad may play before this file opens.</Text>
             </View>
             {adUnavailable && <Text accessibilityRole="alert" style={pv.notice}>The ad could not load. Check your connection and allow ads for Tanyora, then try again.</Text>}
             {adUnavailable && <Button label="Continue" icon="play" variant="outline" onPress={continueWithoutAd} style={{ alignSelf: "stretch" }} />}
@@ -182,6 +171,7 @@ const pv = StyleSheet.create({
   openPressed: { opacity: 0.88 },
   openDisabled: { opacity: 0.6 },
   openText: { color: theme.onPrimary, fontSize: 16, fontWeight: "700" },
+  adDisclosure: { fontSize: 12, color: theme.muted, marginTop: 2 },
   notice: { color: theme.muted, textAlign: "center", lineHeight: 21, fontSize: 13 },
   reportLink: { position: "absolute", right: 12, bottom: 12, minWidth: 82, minHeight: 44, borderRadius: 12, backgroundColor: theme.previewReport, alignItems: "center", justifyContent: "center" },
   reportText: { color: theme.muted, fontSize: 13 },

@@ -14,7 +14,8 @@ export type PlaybackAd = {
 // Owns per-file async work; neither stale resolutions nor late ads unlock a new file.
 export function useSharedPlayback(slug: string, viewerId: string | undefined,
   loadFile: (slug: string) => Promise<SharedPlaybackState>, createAd: () => PlaybackAd,
-  recordView: (slug: string) => void | Promise<void>) {
+  recordView: (slug: string) => void | Promise<void>,
+  canRequestAd: () => boolean = () => true) {
   const key = JSON.stringify([slug, viewerId]);
   const currentKey = useRef(key);
   currentKey.current = key;
@@ -52,6 +53,10 @@ export function useSharedPlayback(slug: string, viewerId: string | undefined,
 
   function showAdThenOpen() {
     if (busy.current || visible.file.kind !== "ok" || visible.open) return;
+    if (!canRequestAd()) {
+      setState(previous => ({ ...previous, open: true, adBusy: false, adUnavailable: false }));
+      return;
+    }
     busy.current = true;
     const version = generation.current;
     const valid = () => generation.current === version && currentKey.current === key;

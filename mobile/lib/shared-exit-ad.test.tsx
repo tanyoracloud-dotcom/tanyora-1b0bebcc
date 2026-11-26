@@ -78,18 +78,9 @@ describe("Shared viewer exit ad", () => {
     state.listeners = {};
   });
 
-  it("plays an ad and keeps the viewer on the file when leaving", () => {
+  it("does not intercept Back or show an exit interstitial when leaving", () => {
     render(<PlayerScreen slug="shared" />);
-    expect(state.backHandler).toBeTruthy();
-    expect(state.backHandler?.()).toBe(true);
-    expect(state.adsShown).toBe(1);
-    expect(state.routerBack).not.toHaveBeenCalled();
-  });
-
-  it("leaves only after the ad closes", () => {
-    render(<PlayerScreen slug="shared" />);
-    state.backHandler?.();
-    (state.listeners.closed ?? []).forEach(f => f());
-    expect(state.routerBack).toHaveBeenCalledTimes(1);
+    expect(state.backHandler).toBeNull();
+    expect(state.adsShown).toBe(0);
   });
 });

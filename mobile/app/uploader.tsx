@@ -4,7 +4,6 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 import { Button } from "../components/ui";
 import { InlineBanner } from "../components/InlineBanner";
 import { Motion } from "../components/Motion";
@@ -12,7 +11,7 @@ import { useSession } from "./_layout";
 import { formatSize, uploadFile } from "../lib/files";
 import { notify } from "../lib/notifications";
 import { acceptNotice, needsNotice, readNotice } from "../lib/consent";
-import { WEB_URL, ADS } from "../lib/config";
+import { WEB_URL } from "../lib/config";
 import { uploadTheme as theme } from "../lib/upload-theme";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import uploadCloud from "../assets/upload-cloud.png";
@@ -73,15 +72,13 @@ export default function Uploader() {
       <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={26} color={theme.text} /></Pressable><View style={{ flex: 1 }}><Text style={s.headerTitle}>Upload</Text><Text style={s.headerSubtitle}>Choose what you want to upload</Text></View></View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
         <Motion><View style={s.hero}><View style={s.heroCopy}><Text style={s.eyebrow}>UPLOAD TO TANYORA</Text><Text style={s.heroTitle}>Add to your<Text style={s.blue}> cloud storage</Text></Text><Text style={s.heroText}>Your files are accessible everywhere and also available on the website.</Text></View><Image source={uploadCloud} resizeMode="contain" accessible={false} style={s.art} /></View></Motion>
-        <InlineBanner />
         <View style={s.benefits}>{["Secure Upload", "Access Anywhere", "Sync to Website"].map(label => <View key={label} style={s.benefit}><Ionicons name="checkmark-circle" size={16} color={theme.primary} /><Text style={s.benefitText}>{label}</Text></View>)}</View>
         <Motion delay={60}><Option icon="images" title="Photos & Videos" text="Choose from your gallery" types={["JPG", "PNG", "MP4", "MOV", "WEBM"]} on={startMedia} /></Motion>
-        <InlineBanner />
         <Motion delay={100}><Option icon="document-text" title="Documents & Files" text="PDF, Office documents and music" types={["PDF", "DOCX", "XLSX", "PPTX", "MP3"]} on={pickDocuments} /></Motion>
-        <View style={s.ad} accessibilityLabel="Advertisement"><BannerAd unitId={ADS.banner} size={BannerAdSize.MEDIUM_RECTANGLE} /></View>
         <View style={s.info}><View style={s.infoIcon}><Ionicons name="shield-checkmark" size={25} color={theme.primary} /></View><Text style={s.infoText}>Only the files you choose are uploaded. They appear on the website too.</Text><Ionicons name="cloud" size={42} color={theme.track} /></View>
         {current && <View style={s.status} accessibilityLiveRegion="polite"><ActivityIndicator color={theme.primary} /><View style={{ flex: 1 }}><Text style={s.statusTitle} numberOfLines={1}>Uploading {current.name}</Text><Text style={s.muted}>{formatSize(current.size)} {current.step && `· ${current.step}`}</Text></View></View>}
         {done > 0 && !current && <View style={s.status} accessibilityLiveRegion="polite"><Ionicons name="checkmark-circle" size={26} color={theme.success} /><Text style={[s.statusTitle, { flex: 1 }]}>{done} file{done > 1 ? "s" : ""} uploaded</Text><Pressable accessibilityRole="button" accessibilityLabel="View uploaded files" onPress={() => router.replace("/content")} style={s.back}><Text style={s.blue}>View</Text></Pressable></View>}
+        <InlineBanner />
       </ScrollView>
 
       <Modal visible={notice} transparent animationType="slide" onRequestClose={() => setNotice(false)}>

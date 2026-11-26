@@ -42,7 +42,10 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    mobileAds().initialize().catch(() => {});
+    mobileAds()
+      .setRequestConfiguration({ testDeviceIdentifiers: ["EMULATOR"] })
+      .then(() => mobileAds().initialize())
+      .catch(() => {});
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
