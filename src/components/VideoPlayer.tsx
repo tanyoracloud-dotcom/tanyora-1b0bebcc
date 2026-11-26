@@ -126,11 +126,13 @@ export function VideoPlayer({ src, title, onStart }: { src: string; title: strin
     onPointerMove={() => { if (!locked) setVisible(true); }}
     onFocusCapture={() => { setVisible(true); setActive(true); }}
     onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setActive(false); }}>
-    <video key={src} ref={video} src={src} aria-label={title} playsInline autoPlay preload="metadata"
+    <video key={src} ref={video} src={src} aria-label={title} playsInline autoPlay preload="auto"
       controls={false} controlsList="nodownload noremoteplayback" disablePictureInPicture disableRemotePlayback
       className="absolute inset-0 h-full w-full object-contain" style={{ filter: `brightness(${brightness})` }} loop={repeat}
       onLoadStart={() => { started.current = false; setWaiting(true); setError(false); setTime(0); setDuration(0); setPlaying(false); setSpeed(1); setLocked(false); }}
       onLoadedMetadata={(event) => { setDuration(event.currentTarget.duration); setResolution(`${event.currentTarget.videoWidth} × ${event.currentTarget.videoHeight}`); setWaiting(false); }}
+      onLoadedData={() => setWaiting(false)}
+      onStalled={() => setWaiting(true)}
       onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
       onDurationChange={(event) => setDuration(event.currentTarget.duration)}
       onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); setVisible(true); }}

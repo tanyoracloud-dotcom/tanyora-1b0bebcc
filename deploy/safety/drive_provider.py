@@ -3,8 +3,21 @@ import os
 import re
 from urllib.parse import urlsplit
 import requests
+from requests.adapters import HTTPAdapter
 
 CHUNK_BYTES = 8 * 1024 * 1024
+_SESSION = None
+
+
+def http_session():
+    global _SESSION
+    if _SESSION is None:
+        session = requests.Session()
+        adapter = HTTPAdapter(pool_connections=32, pool_maxsize=64)
+        session.mount('https://', adapter)
+        session.mount('http://', adapter)
+        _SESSION = session
+    return _SESSION
 
 
 def headers():
@@ -70,13 +83,13 @@ def upload(source, name, mime, size):
 def download(file_id, byte_range=None):
     if not re.fullmatch(r'[A-Za-z0-9_-]+', file_id):
         raise ValueError('Invalid stored Drive identity')
+    if byte_range and not re.fullmatch(r'bytes=(?:\d+-\d*|-\d+)', byte_range):
+        raise ValueError('Unsupported byte range')
     h = headers()
     h['Accept-Encoding'] = 'identity'
     if byte_range:
-        if not re.fullmatch(r'bytes=(?:\d+-\d*|-\d+)', byte_range):
-            raise ValueError('Unsupported byte range')
         h['Range'] = byte_range
-    return check(requests.get(gateway('/drive/v3/files/' + file_id + '?alt=media'),
+    return check(http_session().get(gateway('/drive/v3/files/' + file_id + '?alt=media'),
         headers=h, stream=True, timeout=(10, 90)), (200, 206))
 
 

@@ -12,7 +12,11 @@ import { seekTime, timelineTime } from "../lib/playback";
 const speeds = [0.5, 1, 1.25, 1.5, 2, 3];
 const clock = (value: number) => `${Math.floor(Math.max(0, value) / 60)}:${String(Math.floor(Math.max(0, value) % 60)).padStart(2, "0")}`;
 export function MediaPlayer({ url, title, audio, onPlaying, onFullscreenChange }: { url: string; title: string; audio: boolean; onPlaying: () => void; onFullscreenChange?: (fullscreen: boolean) => void }) {
-  const player = useVideoPlayer(url, p => { p.timeUpdateEventInterval = 0.25; p.play(); });
+  const player = useVideoPlayer(url, p => {
+    p.timeUpdateEventInterval = 0.25;
+    p.bufferOptions = { preferredForwardBufferDuration: 15, minBufferForPlayback: 1, prioritizeTimeOverSizeThreshold: true };
+    p.play();
+  });
   const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
   const { currentTime } = useEvent(player, "timeUpdate", { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
   const { status, error } = useEvent(player, "statusChange", { status: player.status });
@@ -70,7 +74,14 @@ export function MediaPlayer({ url, title, audio, onPlaying, onFullscreenChange }
       {audio ? <View style={s.audio}><Ionicons name="musical-notes-outline" size={70} color={t.foreground} /></View> : <VideoView player={player} nativeControls={false} contentFit="contain" style={StyleSheet.absoluteFill} />}
       <Pressable accessibilityLabel="Show video controls" style={StyleSheet.absoluteFill} onPress={() => { if (!locked) setVisible(!visible); }} />
       {status === "loading" && <ActivityIndicator color={t.foreground} size="large" style={s.loading} />}
-      {status === "error" && <View style={s.failure}><Text style={s.time}>{error?.message || "This video could not be loaded."}</Text></View>}
+      {status === "error" && (
+        <View style={s.failure}>
+          <Text style={s.time}>{error?.message || "This video could not be loaded."}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={() => { player.replaceAsync(url).then(() => player.play()).catch(() => {}); }} style={s.retry}>
+            <Text style={s.retryText}>Try again</Text>
+          </Pressable>
+        </View>
+      )}
       {show && <>
         <LinearGradient colors={t.scrim} style={[s.top, compact && { padding: 6, paddingBottom: 16 }, full && { paddingTop: Math.max(12, insets.top), paddingLeft: Math.max(12, insets.left), paddingRight: Math.max(12, insets.right) }]}>
           {full && tool("arrow-back", "Back", () => void close())}
@@ -119,5 +130,6 @@ const s = StyleSheet.create({
   times: { flexDirection: "row", justifyContent: "space-between" }, time: { color: t.foreground, fontSize: 11, fontVariant: ["tabular-nums"] },
   tools: { flexDirection: "row", alignItems: "center", gap: 2 },
   menu: { position: "absolute", top: 68, right: 12, zIndex: 10, backgroundColor: t.glass, borderRadius: 8, padding: 4, flexDirection: "row", flexWrap: "wrap", width: 200 }, speedOption: { minWidth: 60, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  unlock: { position: "absolute", right: 16, backgroundColor: t.glass, borderRadius: 8 }, failure: { position: "absolute", top: "40%", left: 16, right: 16, alignItems: "center" },
+  unlock: { position: "absolute", right: 16, backgroundColor: t.glass, borderRadius: 8 }, failure: { position: "absolute", top: "36%", left: 16, right: 16, alignItems: "center", gap: 10 },
+  retry: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, backgroundColor: t.accent }, retryText: { color: t.foreground, fontSize: 13, fontWeight: "600" },
 });

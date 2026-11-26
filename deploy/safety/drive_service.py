@@ -20,6 +20,161 @@ from service import db
 
 MAX_UPLOAD = 10 * 1024**3
 UPLOAD_LOCK = threading.Lock()
+STREAM_CHUNK = 256 * 1024
+MEDIA_CACHE_DIR = os.environ.get('MEDIA_CACHE_DIR', '/var/cache/tanyora-media')
+MEDIA_CACHE_MAX_BYTES = int(os.environ.get('MEDIA_CACHE_MAX_BYTES', str(2 * 1024**3)))
+MEDIA_CACHE_MAX_FILE = int(os.environ.get('MEDIA_CACHE_MAX_FILE', str(120 * 1024**2)))
+MEDIA_CACHE_MIN_FREE = int(os.environ.get('MEDIA_CACHE_MIN_FREE', str(5 * 1024**3)))
+WARM_LOCK = threading.Lock()
+WARM_INFLIGHT = set()
+WARM_SEMAPHORE = threading.Semaphore(2)
+
+
+def cache_path(storage_path):
+    return os.path.join(MEDIA_CACHE_DIR, hashlib.sha256(storage_path.encode()).hexdigest())
+
+
+def evict_cache(storage_path):
+    try:
+        os.unlink(cache_path(storage_path))
+    except OSError:
+        pass
+
+
+def prune_cache():
+    try:
+        entries = []
+        total = 0
+        for entry in os.scandir(MEDIA_CACHE_DIR):
+            if not entry.is_file() or entry.name.endswith('.part'):
+                continue
+            st = entry.stat()
+            total += st.st_size
+            entries.append((st.st_mtime, st.st_size, entry.path))
+        if total <= MEDIA_CACHE_MAX_BYTES:
+            return
+        entries.sort()
+        for _, size, full in entries:
+            if total <= MEDIA_CACHE_MAX_BYTES:
+                break
+            try:
+                os.unlink(full)
+                total -= size
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def store_cache_from_file(storage_path, source_file, size):
+    if size <= 0 or size > MEDIA_CACHE_MAX_FILE:
+        return
+    try:
+        os.makedirs(MEDIA_CACHE_DIR, exist_ok=True)
+        if shutil.disk_usage(MEDIA_CACHE_DIR).free < size + MEDIA_CACHE_MIN_FREE:
+            return
+        dest = cache_path(storage_path)
+        part = dest + '.' + str(threading.get_ident()) + '.part'
+        source_file.seek(0)
+        with open(part, 'wb') as out:
+            shutil.copyfileobj(source_file, out, STREAM_CHUNK)
+        os.replace(part, dest)
+        prune_cache()
+    except OSError:
+        pass
+
+
+def warm_cache_async(storage_path, drive_id, size):
+    if size <= 0 or size > MEDIA_CACHE_MAX_FILE:
+        return
+    with WARM_LOCK:
+        if storage_path in WARM_INFLIGHT:
+            return
+        WARM_INFLIGHT.add(storage_path)
+
+    def worker():
+        part = None
+        acquired = False
+        try:
+            acquired = WARM_SEMAPHORE.acquire(blocking=False)
+            if not acquired:
+                return
+            dest = cache_path(storage_path)
+            if os.path.isfile(dest) and os.path.getsize(dest) == size:
+                return
+            os.makedirs(MEDIA_CACHE_DIR, exist_ok=True)
+            if shutil.disk_usage(MEDIA_CACHE_DIR).free < size + MEDIA_CACHE_MIN_FREE:
+                return
+            part = dest + '.' + str(threading.get_ident()) + '.part'
+            resp = drive.download(drive_id)
+            written = 0
+            try:
+                with open(part, 'wb') as out:
+                    for block in resp.iter_content(STREAM_CHUNK):
+                        if block:
+                            out.write(block)
+                            written += len(block)
+            finally:
+                resp.close()
+            if written == size:
+                os.replace(part, dest)
+                part = None
+                prune_cache()
+        except Exception:
+            pass
+        finally:
+            if part:
+                try:
+                    os.unlink(part)
+                except OSError:
+                    pass
+            if acquired:
+                WARM_SEMAPHORE.release()
+            with WARM_LOCK:
+                WARM_INFLIGHT.discard(storage_path)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def parse_byte_range(header, size):
+    if not header:
+        return None
+    match = re.fullmatch(r'bytes=(\d*)-(\d*)', header.strip())
+    if not match:
+        raise ValueError('Unsupported byte range')
+    start_s, end_s = match.groups()
+    if not start_s and not end_s:
+        raise ValueError('Unsupported byte range')
+    if start_s:
+        start = int(start_s)
+        end = int(end_s) if end_s else size - 1
+    else:
+        suffix = int(end_s)
+        if suffix <= 0:
+            raise ValueError('Unsupported byte range')
+        start = max(0, size - suffix)
+        end = size - 1
+    if start >= size or end < start:
+        return (-1, -1)
+    return (start, min(end, size - 1))
+
+
+def signed_url_path(path, seconds):
+    # @supabase/storage-js wraps signedURL in encodeURI(); pre-encoding spaces/@ causes %2520/%2540 403s.
+    return '/object/sign/files/' + path + '?token=' + sign(path, seconds)
+
+
+def resolve_path(path, token=None):
+    row = lookup(path)
+    if row:
+        return path, row
+    if '%' in path:
+        decoded = unquote(path)
+        if decoded != path:
+            row = lookup(decoded)
+            if row and (token is None or valid_signature(token, decoded)):
+                return decoded, row
+    return path, None
 
 
 def authenticated_user(token):
@@ -102,6 +257,8 @@ class LimitedReader:
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
     def log_message(self, *args):
         pass
 
@@ -128,14 +285,66 @@ class Handler(BaseHTTPRequestHandler):
         for key in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
             if key in response.headers:
                 self.send_header(key, response.headers[key])
+        if 'Accept-Ranges' not in response.headers and response.status_code in (200, 206):
+            self.send_header('Accept-Ranges', 'bytes')
+        if 'Content-Length' not in response.headers:
+            self.send_header('Connection', 'close')
+            self.close_connection = True
         self.send_header('Cache-Control', 'private, no-store')
         self.end_headers()
         try:
             if self.command != 'HEAD':
-                for block in response.iter_content(65536):
+                for block in response.iter_content(STREAM_CHUNK):
                     self.wfile.write(block)
         finally:
             response.close()
+
+    def send_head_meta(self, mime, size):
+        self.send_response(200)
+        self.send_header('Content-Type', mime or 'application/octet-stream')
+        self.send_header('Content-Length', str(size))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Cache-Control', 'private, no-store')
+        self.end_headers()
+
+    def send_cached(self, full_path, mime, size, byte_range):
+        bounds = parse_byte_range(byte_range, size)
+        if bounds == (-1, -1):
+            self.send_response(416)
+            self.send_header('Content-Range', 'bytes */%s' % size)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if bounds is None:
+            start, end = 0, size - 1
+            status = 200
+        else:
+            start, end = bounds
+            status = 206
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header('Content-Type', mime or 'application/octet-stream')
+        self.send_header('Content-Length', str(length))
+        self.send_header('Accept-Ranges', 'bytes')
+        if status == 206:
+            self.send_header('Content-Range', 'bytes %s-%s/%s' % (start, end, size))
+        self.send_header('Cache-Control', 'private, no-store')
+        self.end_headers()
+        try:
+            os.utime(full_path, None)
+        except OSError:
+            pass
+        if self.command == 'HEAD':
+            return
+        with open(full_path, 'rb') as f:
+            f.seek(start)
+            remaining = length
+            while remaining > 0:
+                block = f.read(min(STREAM_CHUNK, remaining))
+                if not block:
+                    break
+                self.wfile.write(block)
+                remaining -= len(block)
 
     def legacy(self):
         # Existing R2 objects and other buckets retain the original API and safety guard.
@@ -198,6 +407,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     drive.delete(file_id)
                     raise
+                store_cache_from_file(path, target, size)
                 self.json(200, {'Key': 'files/' + path, 'Id': path})
         finally:
             UPLOAD_LOCK.release()
@@ -228,6 +438,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Tombstone before provider deletion: fail closed even when Drive is down.
                 with db() as conn, conn.cursor() as cur:
                     cur.execute('UPDATE public.drive_objects SET deleted_at=now() WHERE storage_path=%s AND owner_id=%s', (path, user))
+                evict_cache(path)
                 removed.append({'name': path})
             if legacy:
                 response = requests.delete('http://127.0.0.1:8000/storage/v1/object/files',
@@ -241,7 +452,8 @@ class Handler(BaseHTTPRequestHandler):
         if not match:
             return self.legacy()
         mode, path = match.groups()
-        row = lookup(path)
+        sig_token = parse_qs(uri.query).get('token', [''])[0] if mode == 'sign/' else None
+        path, row = resolve_path(path, sig_token)
         if self.command == 'POST' and mode is None:
             return self.upload(path)
         if not row:
@@ -250,6 +462,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise PermissionError('This file is unavailable')
             return self.legacy()
         if row[4] is not None:
+            evict_cache(path)
             raise PermissionError('File deleted')
         if self.command == 'POST' and mode == 'sign/':
             if not permitted(path, self.token()):
@@ -257,18 +470,28 @@ class Handler(BaseHTTPRequestHandler):
             seconds = self.body().get('expiresIn', 3600)
             if not isinstance(seconds, int) or not 1 <= seconds <= 10800:
                 raise ValueError('Link duration must be between 1 and 10800 seconds')
-            signed = '/object/sign/files/' + quote(path, safe='/') + '?token=' + sign(path, seconds)
+            signed = signed_url_path(path, seconds)
             return self.json(200, {'signedURL': signed})
         if self.command in ('GET', 'HEAD'):
-            if mode == 'sign/' and not valid_signature(parse_qs(uri.query).get('token', [''])[0], path):
+            if mode == 'sign/' and not valid_signature(sig_token or '', path):
                 raise PermissionError('Link expired or invalid')
             if mode != 'sign/' and not self.token():
                 raise PermissionError('Use a signed link')
             if self.token() and hmac.compare_digest(self.token(), os.environ['SERVICE_ROLE_KEY']):
                 # Authorized internal scanner/recovery operations still cannot read tombstones.
+                cached = cache_path(path)
+                if os.path.isfile(cached) and os.path.getsize(cached) == row[1]:
+                    return self.send_cached(cached, row[2], row[1], self.headers.get('Range'))
                 return self.send_stream(drive.download(row[0], self.headers.get('Range')))
             if not permitted(path, self.token()):
+                evict_cache(path)
                 raise PermissionError('This file is unavailable')
+            if self.command == 'HEAD':
+                return self.send_head_meta(row[2], row[1])
+            cached = cache_path(path)
+            if os.path.isfile(cached) and os.path.getsize(cached) == row[1]:
+                return self.send_cached(cached, row[2], row[1], self.headers.get('Range'))
+            warm_cache_async(path, row[0], row[1])
             response = drive.download(row[0], self.headers.get('Range'))
             return self.send_stream(response)
         raise ValueError('Unsupported storage operation')
@@ -295,6 +518,7 @@ def cleanup():
                 cur.execute("SELECT storage_path,drive_id FROM public.drive_objects d WHERE purged_at IS NULL AND (deleted_at IS NOT NULL OR (created_at<now()-interval '24 hours' AND NOT EXISTS (SELECT 1 FROM public.files f WHERE f.storage_path=d.storage_path))) LIMIT 20")
                 rows = cur.fetchall()
             for path, file_id in rows:
+                evict_cache(path)
                 drive.delete(file_id)
                 with db() as conn, conn.cursor() as cur:
                     # Keep tombstones for deleted paths to avoid fallback to another provider.
