@@ -1,5 +1,7 @@
 # Tanyora Roadmap
 
+- [x] Document the existing GitHub-to-Antigravity handover, VPS deployment, Expo signing/builds, AdMob configuration and Play Console release workflow without changing the live product.
+
 - [x] Remove native screen/display/back ads; retain video-opening ads only and verify playback safety tests.
 - [ ] Build signed 1.1.12 APK/AAB with versionCode 17 and verify/deliver both artifacts. User chose to wait for Expo free-build quota reset on 1 December 2026; resume when the user requests after reset, not automatically. Local build cannot run here because Java and Android SDK are absent. No new APK/AAB was produced; physical-device playback remains unverified.
 
