@@ -1,5 +1,7 @@
 # Tanyora Roadmap
 
+- [ ] Set up private Drive source backups on change and daily database archive uploads with five-day retention; verify uploads before deleting old backups. Confirm existing VPS database archive producer before enabling its schedule.
+
 - [x] Document the existing GitHub-to-Antigravity handover, VPS deployment, Expo signing/builds, AdMob configuration and Play Console release workflow without changing the live product.
 
 - [x] Remove native screen/display/back ads; retain video-opening ads only and verify playback safety tests.
