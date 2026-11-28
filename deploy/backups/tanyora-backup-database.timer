@@ -1,0 +1,10 @@
+[Unit]
+Description=Upload existing Tanyora database archives to private Drive daily
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+Persistent=true
+Unit=tanyora-backup@database.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=Tanyora private %i backup transport
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/tanyora-backup.env
+ExecStart=/usr/bin/python3 /opt/tanyora-backup/backup.py %i
+StateDirectory=tanyora-backup
+UMask=0077
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/tanyora-backup
+TimeoutStartSec=20min

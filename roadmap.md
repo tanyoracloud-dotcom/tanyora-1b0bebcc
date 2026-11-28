@@ -1,6 +1,6 @@
 # Tanyora Roadmap
 
-- [ ] Set up private Drive source backups on change from `tanyoracloud-dotcom/tanyora-1b0bebcc` and daily database archive uploads with five-day retention; verify uploads before deleting old backups. Existing VPS daily archive producer confirmed; preserve it without running or rewriting it.
+- [x] Set up private Drive source backups on change from `tanyoracloud-dotcom/tanyora-1b0bebcc` and daily existing database archive uploads with five-snapshot retention. Verified five November 24–28 archives and website/native source on Drive, checksum checks and unchanged-source skip; enabled 03:15 UTC daily database and 15-minute changed-code checks on VPS. Existing archive producer unchanged; isolated database restore not tested, media/secrets excluded. Configuration and recovery boundaries are in `deploy/backups/README.md`.
 
 - [x] Document the existing GitHub-to-Antigravity handover, VPS deployment, Expo signing/builds, AdMob configuration and Play Console release workflow without changing the live product.
 

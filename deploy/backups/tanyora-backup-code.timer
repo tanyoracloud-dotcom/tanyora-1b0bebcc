@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub for changed Tanyora website and Android source
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Unit=tanyora-backup@code.service
+
+[Install]
+WantedBy=timers.target

@@ -40,6 +40,7 @@ Lovable is a development/preview tool, **not the production host**. Production r
 - `drizzle/migrations/`: application database migrations; GitHub sync does not apply them to the VPS.
 - `deploy/`: website deployment templates and process configuration.
 - `deploy/safety/`: Python upload safety, Drive delivery and Telegram services; these run on Linux, not inside web SSR.
+- `deploy/backups/`: private VPS Drive backup transport; read its [backup guide](deploy/backups/README.md) before changing cadence, retention, credentials or recovery.
 - `public/`, `src/assets/`, `mobile/assets/`: website and Android assets.
 - `src/test/`, adjacent `*.test.*` files: regression tests.
 
@@ -104,3 +105,7 @@ bunx eas-cli build --platform android --profile production
 One step does not automatically perform the others. Do not run the bootstrap script over the existing production installation. Follow the backup, environment and verification checklist in [`HANDOVER.md`](HANDOVER.md).
 
 A GitHub access token grants repository access only. It does not sign in to the VPS, Expo, AdMob, or Play Console. Use repository-scoped access, secure credential storage and the owner's existing service accounts; never paste tokens into source or documentation.
+
+## Scheduled private Drive backups
+
+The VPS runs independent backup timers: existing daily database archives upload at 03:15 UTC (08:45 IST), retaining the newest five successful daily snapshots; GitHub default-branch source is checked every 15 minutes and uploaded only when its commit changes, replacing the previous code ZIP after verification. Initial uploads of November 24–28, 2026 database archives and website/native source were verified on November 28, 2026. See [`deploy/backups/README.md`](deploy/backups/README.md) for service names, failure checks, credential dependencies, exclusions and restore limitations. These backups do not deploy the website, build Android, copy storage videos or include server/Expo signing secrets; never make their Drive folders public.
