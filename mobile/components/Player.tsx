@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, AppState, Image, Modal, Pressable, ScrollView
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { WebView } from "react-native-webview";
-import { AdEventType, InterstitialAd, RewardedAd, RewardedAdEventType, TestIds } from "react-native-google-mobile-ads";
+import { AdEventType, InterstitialAd, RewardedAd, RewardedAdEventType, TestIds } from "../lib/ads";
 import { formatSize, iconFor } from "../lib/files";
 import { Screen, Button, Card } from "./ui";
 import { supabase } from "../lib/supabase";

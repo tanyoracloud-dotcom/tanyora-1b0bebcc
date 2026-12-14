@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import mobileAds, { BannerAd, BannerAdSize, TestIds } from "react-native-google-mobile-ads";
+import mobileAds, { BannerAd, BannerAdSize, TestIds } from "../lib/ads";
 import { ADS, ADS_DISABLED } from "../lib/config";
 import { canRequestBannerAd, recordBannerAdRequested } from "../lib/ad-guard";
 

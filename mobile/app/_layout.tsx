@@ -11,7 +11,7 @@ import { Stack, router, usePathname, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Linking from "expo-linking";
 import type { Session } from "@supabase/supabase-js";
-import mobileAds, { MaxAdContentRating } from "react-native-google-mobile-ads";
+import mobileAds, { MaxAdContentRating } from "../lib/ads";
 import { supabase } from "../lib/supabase";
 import { ADS_DISABLED, TEST_DEVICE_IDS } from "../lib/config";
 import { hydrateAdGuard } from "../lib/ad-guard";

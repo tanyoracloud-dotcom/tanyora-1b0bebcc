@@ -4,6 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
+    "dev": "expo start --web",
     "start": "expo start",
     "fix-deps": "npx expo install --fix",
     "build:apk": "eas build -p android --profile preview",
@@ -30,11 +31,13 @@
     "expo-status-bar": "~3.0.0",
     "expo-video": "~3.0.0",
     "react": "19.1.0",
+    "react-dom": "19.1.0",
     "react-native": "0.81.5",
     "react-native-google-mobile-ads": "^15.8.0",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "react-native-url-polyfill": "^2.0.0",
+    "react-native-web": "^0.21.0",
     "react-native-webview": "13.15.0"
   },
   "devDependencies": {
